@@ -73,6 +73,13 @@ h3{font-size:15px}
 .big em{display:inline-block;letter-spacing:0;font-size:14px}
 .mascot{width:37%;max-width:154px;min-width:78px;align-self:center;filter:drop-shadow(0 4px 5px #0002)}
 .mascot .bunny{animation:hop 3.1s ease infinite}
+.mascot{overflow:visible}
+.mascot.cheer{animation:var(--reaction) .72s ease-in-out}
+@keyframes leap{0%,100%{transform:none}15%{transform:translateY(3%) scaleY(.92)}46%{transform:translateY(-19%) rotate(-7deg)}80%{transform:translateY(2%) scaleY(.96)}}
+@keyframes skip{0%,48%,100%{transform:none}24%{transform:translateY(-15%) rotate(-5deg)}74%{transform:translateY(-9%) rotate(4deg)}}
+@keyframes dash{0%,100%{transform:none}22%{transform:translateX(-9%) rotate(-4deg)}55%{transform:translate(9%,-7%)}78%{transform:translateX(-2%)}}
+@keyframes wiggle{0%,100%{transform:none}24%,66%{transform:rotate(-8deg) scale(1.05)}44%,86%{transform:rotate(5deg)}}
+
 @keyframes hop{0%,80%,100%{transform:translateY(0)}89%{transform:translateY(-2px)}}
 .track{overflow:hidden;background:#31353a;height:9px;border-radius:20px;margin-bottom:10px}
 .track div{background:var(--accent);height:100%;border-radius:inherit}
@@ -84,10 +91,6 @@ h3{font-size:15px}
 .facts button{font-size:12px;color:var(--accent)}
 #side{display:grid;gap:20px;min-width:0}
 #side .panel{padding:20px 24px}
-.miniBox{display:flex;align-items:center;gap:14px;margin:10px 0 4px}
-.miniBox svg{width:54px}
-.miniBox button{color:var(--accent);font-size:13px;margin-top:6px}
-.miniBox b{font-size:18px}
 .item{display:flex;align-items:center;text-align:left;width:100%;justify-content:space-between;padding:14px 0;gap:10px;font-size:14px;border-bottom:1px solid var(--line)}
 .item:last-child{border:0;padding-bottom:5px}
 .item small{display:block;font-weight:400;margin-top:2px;white-space:pre-wrap}
@@ -138,6 +141,8 @@ textarea{resize:vertical}
 #toast:empty,[hidden]{display:none!important}
 #toast button{margin-left:18px;text-decoration:underline}
 .spark{position:fixed;z-index:20;pointer-events:none;width:7px;height:9px;animation:fly 1s ease-out forwards}
+.spark.stars{width:14px;height:14px;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%)}
+.spark.bubbles{background:transparent!important;border:2px solid currentColor;border-radius:50%;width:12px;height:12px}
 @keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(340deg);opacity:0}}
 @media(max-width:940px){.panel{padding:20px}.grid{gap:14px;grid-template-columns:minmax(0,1.44fr) minmax(319px,1fr)}.stat{padding-left:4%}.stat em{font-size:11px}.big b{font-size:46px}.wrap{width:94%}.week{gap:3px}.legend{gap:9px}.legend span:before{width:13px}#side{gap:14px}#side .panel{padding:18px}}
 @media(max-width:760px){
@@ -161,7 +166,6 @@ header .icon:last-child{width:28px}
 #quota{grid-row:1;min-height:0;gap:13px}
 #chart{min-height:0}
 #side{display:contents}
-#mini{grid-row:3}
 .panel,#side .panel{padding:18px;border-radius:17px}
 h2{font-size:16px}
 .quotaMain{min-height:68px}
@@ -226,7 +230,6 @@ calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4',
 flag:'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3.5 2',
 target:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
 chart:'M3 3v17h18M7 7l5 5 3-3 6 6m-5 0h5v-5',
-dice:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M7.5 7.5h.2M16.5 7.5h.2M12 12h.2M7.5 16.5h.2M16.5 16.5h.2',
 shuffle:'M3 6h2c6 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q2-2 3-2h3m-3-3 3 3-3 3',
 history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
 warn:'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3ZM12 9v4m0 4h.01',
@@ -244,7 +247,7 @@ const valid=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&iso(date(d))===
 const unitCap=u=>({__proto__:null,時間:2400,'時':2400,h:2400,hr:2400,hrs:2400,hour:2400,hours:2400,分:144000,min:144000,minutes:144000,minute:144000,秒:8640000,s:8640000,sec:8640000,seconds:8640000,second:8640000})[u.normalize('NFKC').toLowerCase()]||0;
 const pick=a=>a[Math.floor(Math.random()*a.length)], uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const palette=['#bcf865','#73e7ff','#ffac80','#d3a4ff','#f9da6e','#ff98ba','#73f1c3','#9dbdff'];
-let today=now(), month=today.slice(0,7), mini=0;
+let today=now(), month=today.slice(0,7);
 function sample(){
  const logs={};
  [8,0,12,5,3,16,0,0,12,7,16,10,0,3,0,14,6,8,20,7,22,11,8].forEach((v,i)=>{if(v)logs[add(today,i-22)]={v:v*100,n:''}});
@@ -311,6 +314,17 @@ function theme(next=false){
 function pixels(rows,colors,css=''){
  return '<svg aria-hidden="true" class="'+css+'" viewBox="0 0 '+rows[0].length+' '+rows.length+'" shape-rendering="crispEdges">'+Object.entries(colors).map(([c,color])=>'<path fill="'+color+'" d="'+rows.map((row,y)=>[...row].map((x,i)=>x===c?'M'+i+' '+y+'h1v1h-1Z':'').join('')).join('')+'"/>').join('')+'</svg>';
 }
+const coats=[['#fbfbff','#b1bccb'],['#ffe3bc','#cb946c'],['#ded5ff','#a49ccd'],['#e2efff','#92a8c7'],['#ffd9df','#d699a5']];
+const reactions=['leap','skip','dash','wiggle'];
+const effects=['paper','stars','bubbles'];
+const another=(options,last)=>pick(options.filter(x=>x!==last));
+let coat=pick(coats),reaction,effect;
+function cheer(){
+ reaction=another(reactions,reaction);
+ const rabbit=$('.mascot');
+ rabbit.style.setProperty('--reaction',reaction);
+ rabbit.classList.add('cheer');
+}
 function mascot(){
  const bunny=pixels([
  '...........................................',
@@ -336,10 +350,9 @@ function mascot(){
  '........sssss..........sss................',
  '..........................................',
  '..........................................'
- ],{w:'#fbfbff',s:'#b1bccb',k:'#232434',p:'#ffb3b9',a:'var(--accent)',b:'color-mix(in srgb,var(--accent) 55%,#252b36)'});
+ ],{w:coat[0],s:coat[1],k:'#232434',p:'#ffb3b9',a:'var(--accent)',b:'color-mix(in srgb,var(--accent) 55%,#252b36)'});
  return '<svg viewBox="0 0 45 27" aria-hidden="true" class="mascot" shape-rendering="crispEdges"><path fill="var(--accent)" d="M7 4h1v2h2v1H8v2H7V7H5V6h2zM39 18h1v2h2v1h-2v2h-1v-2h-2v-1h2zM37 2h1v1h-1zM3 16h6v1H3zM1 13h5v1H1zM30 22h2v1h-2z"/><path opacity=".3" fill="var(--accent)" d="M7 25h27v1H7zM3 21h4v1H3zM11 3h1v1h-1zM40 5h3v1h-3z"/><g class="bunny" transform="translate(1 0)">'+bunny+'</g></svg>';
 }
-const carrot=pixels(['...........a..a.','..........aaa.aa','...........aaaa.','........oo.aaa..','......ooooo.aaaa','.....oyyoooo..aa','....oooorrooo...','...ooyyooooro...','...ooorooorr....','..oyooooorr.....','..oooorrr.......','.ooorr..........','.orr............','or..............'],{a:'var(--accent)',y:'#ffcd85',o:'#ff963e',r:'#e36530'});
 
 function graph(){
  const el=$('.plot');if(!el)return;
@@ -425,28 +438,19 @@ function calendar(){
  }
  $('#calendar').innerHTML=html+'</div><div class="foot"><span>日付をタップして実績を編集</span><button data-do="today">今月に戻る</button></div>';
 }
-function miniCard(g,p){
- if(p.expired||p.future||!p.left)return '';
- let max=Math.min(p.need||p.left,p.left,g.cap?Math.max(0,g.cap-p.logged):Infinity);
- if(!max)return '';
- let choices=[...new Set([.15,.25,.33,.5,.67,1].map(n=>Math.max(g.step,Math.round(max*n/g.step)*g.step)))];
- if(!choices.includes(mini))mini=pick(choices.slice(0,4));
- let label=pick(p.need?['まずは','次は','ひと区切り、','ここから']:['もう少しだけ','明日の分を']);
- return '<section class="panel" id="mini"><div class="spread"><h2>'+I('dice')+'ミニチャレンジ</h2>'+icon('reroll','shuffle','別のチャレンジ')+'</div><div class="miniBox">'+carrot+'<div>'+label+' <b>'+f(mini)+E(g.unit)+'</b> 進めよう<br><button data-do="mini">できた！ ＋'+f(mini)+E(g.unit)+'を記録 '+I('right')+'</button></div></div></section>';
-}
 function history(g,p,all=false){
- return [...p.rows].reverse().slice(0,all?undefined:4).map(([d,r])=>'<button class="item" data-day="'+d+'"><span>'+(d===today?'今日':d===add(today,-1)?'昨日':(d.slice(0,4)!==today.slice(0,4)?d.slice(0,4)+'年':'')+jp(d))+'（'+wd(d)+'）'+(r.n?'<small>'+E(r.n)+'</small>':'')+'</span><span class="amount">+'+f(r.v)+' '+E(g.unit)+'</span>'+I('right')+'</button>').join('')||'<p class="help" style="margin-top:14px">記録した実績がここに並びます。</p>';
+ return [...p.rows].reverse().slice(0,all?undefined:7).map(([d,r])=>'<button class="item" data-day="'+d+'"><span>'+(d===today?'今日':d===add(today,-1)?'昨日':(d.slice(0,4)!==today.slice(0,4)?d.slice(0,4)+'年':'')+jp(d))+'（'+wd(d)+'）'+(r.n?'<small>'+E(r.n)+'</small>':'')+'</span><span class="amount">+'+f(r.v)+' '+E(g.unit)+'</span>'+I('right')+'</button>').join('')||'<p class="help" style="margin-top:14px">記録した実績がここに並びます。</p>';
 }
 function render(){
  observer.disconnect();theme();
  const g=current(),p=plan(g),w=warning(g,p);
  const other=state.goals.filter(i=>i!==g&&warning(i,plan(i))&&!i.demo);
- $('#tools').innerHTML=icon('color','shuffle','配色をシャッフル')+'<button class="btn" data-do="new">'+I('plus')+'目標を追加</button>'+icon('menu','more','メニュー');
+ $('#tools').innerHTML=icon('color','shuffle','配色とウサギをシャッフル')+'<button class="btn" data-do="new">'+I('plus')+'目標を追加</button>'+icon('menu','more','メニュー');
  $('#app').innerHTML=(volatile?'<div class="notice">この画面の変更を端末に保存できません。メニューからバックアップしてください。</div>':'')+
  '<div id="intro"><div class="introText"><div class="row"><button class="title" data-do="goals">'+E(g.title)+I('down')+'</button>'+(g.demo?'<button class="tag" data-do="new" title="自分の目標を作る">サンプル</button>':'')+icon('edit','edit','目標を編集')+'</div><div class="meta row"><span>'+I('calendar')+g.start.slice(0,4)+'年'+jp(g.start)+' 〜 '+(g.start.slice(0,4)!==g.end.slice(0,4)?g.end.slice(0,4)+'年':'')+jp(g.end)+'</span><span>'+I('flag')+'目標 '+f(g.total)+' '+E(g.unit)+'</span></div></div><div class="days" title="開始日と期限を含む作業日数">'+I('clock')+(!p.left?'達成済み':p.expired?'期限終了':p.future?'開始まで '+diff(today,g.start)+'日':'残り <b>'+p.days+'</b> 日')+'</div></div>'+
  (w?'<div class="notice '+(w[2]?'red':'')+'" role="alert">'+I('warn')+'<div><b>'+w[0]+'</b>'+w[1]+'</div><button data-do="edit">編集</button></div>':'')+
  (other.length?'<div class="notice">'+I('warn')+'ほかに期限の確認が必要な目標が '+other.length+' 件あります<button data-do="goals">確認</button></div>':'')+
- '<div class="grid">'+chart(g,p)+quota(g,p)+'<section id="calendar" class="panel"></section><aside id="side">'+miniCard(g,p)+'<section class="panel"><div class="spread"><h2>'+I('history')+'最近の記録</h2><button class="muted small" data-do="history">すべて見る</button></div>'+history(g,p)+'</section></aside></div>'+
+ '<div class="grid">'+chart(g,p)+quota(g,p)+'<section id="calendar" class="panel"></section><aside id="side"><section class="panel"><div class="spread"><h2>'+I('history')+'最近の記録</h2><button class="muted small" data-do="history">すべて見る</button></div>'+history(g,p)+'</section></aside></div>'+
  '<footer class="spread"><button class="inline" data-do="help">'+I('info')+'ノルマの計算方法</button><span>このブラウザに自動保存</span></footer>';
  calendar();observer.observe($('.plot'));graph();
 }
@@ -466,7 +470,7 @@ function openBox(title,body,submit){
  if(!modal.open)modal.showModal();
  modal.scrollTop=0;
 }
-function saveView(){modal.close();mini=0;persist();render()}
+function saveView(){modal.close();persist();render()}
 function home(g){
  state.active=g.id;month=(today<g.start?g.start:today>g.end?g.end:today).slice(0,7);
  saveView();window.scrollTo(0,0);
@@ -474,20 +478,39 @@ function home(g){
 function burst(){
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  const box=$('#quota').getBoundingClientRect();
- for(let i=0;i<38;i++){
- const s=document.createElement('i');s.className='spark';s.style.cssText='left:'+(box.x+box.width/2)+'px;top:'+Math.max(100,Math.min(innerHeight*.65,box.y+box.height/2))+'px;background:'+pick(palette)+';--x:'+(Math.random()*430-215)+'px;--y:'+(Math.random()*420-260)+'px';
- document.body.append(s);setTimeout(()=>s.remove(),1100);
+ effect=another(effects,effect);
+ const cx=box.left+box.width/2,cy=Math.max(100,Math.min(innerHeight*.65,box.top+box.height/2));
+ const radius=Math.min(box.width*.47,185);
+ for(let i=0;i<36;i++){
+ const s=document.createElement('i'),angle=i*Math.PI/18,r=radius*(.5+Math.random()*.6);
+ let x=cx,y=cy,dx=Math.cos(angle)*r,dy=Math.sin(angle)*r;
+ if(effect==='paper'){dx=(Math.random()-.5)*radius*2.4;dy=(Math.random()-.6)*400}
+ if(effect==='bubbles'){x+=(Math.random()-.5)*radius*1.8;y+=60;dx=(Math.random()-.5)*66;dy=-110-Math.random()*166}
+ s.className='spark '+effect;
+ s.style.cssText='left:'+x+'px;top:'+y+'px;color:'+pick(palette)+';background:currentColor;--x:'+dx+'px;--y:'+dy+'px;animation-duration:'+(650+Math.random()*530)+'ms';
+ document.body.append(s);setTimeout(()=>s.remove(),1250);
  }
+}
+function feedback(g,p,delta){
+ const qty=v=>f(v)+g.unit;
+ const options=['今日の合計 '+qty(p.logged),'ゴールまであと'+qty(p.left),'＋'+qty(delta)+' を記録'];
+ if(p.need)options.push('今日の分はあと'+qty(p.need));
+ if(p.logged>p.target)options.push('ノルマより'+qty(p.logged-p.target)+'多く進みました');
+ if(pct(p.done,g.total)>0)options.push('全体の'+pct(p.done,g.total)+'%まで到達！');
+ return pick(options);
 }
 function commit(d,v,n){
  const g=current(),prev=g.logs[d],before=plan(g);
  if(d<g.start||d>g.end||d>today||!Number.isInteger(v)||v<0||v%g.step||v>limit)throw Error('実績の量と日付を確認してください。');
  if(v||n)g.logs[d]={v,n};else delete g.logs[d];
+ const delta=v-(prev?.v||0);
  month=d.slice(0,7);if(state.shuffle)theme(true);
+ if(delta>0)coat=another(coats,coat);
  saveView();const after=plan(g);
  const done=before.left&&!after.left,cleared=before.need&&!after.need&&d===today;
+ if(delta>0)cheer();
  if(done||cleared)burst();
- toast(done?'目標達成！ おつかれさま！':cleared?pick(['今日のノルマ達成！','今日の分、クリア！','やったね！ 今日の目標達成！']):jp(d)+'の実績を保存しました',()=>{if(prev)g.logs[d]=prev;else delete g.logs[d];saveView()});
+ toast(done?pick(['目標達成！ おつかれさま！','ゴール到着！ やりきったね！','目標達成！ 最後までお見事！']):cleared?pick(['今日のノルマ達成！','今日の分、クリア！','やったね！ 今日の目標達成！']):delta>0&&d===today?feedback(g,after,delta):jp(d)+'の実績を保存しました',()=>{if(prev)g.logs[d]=prev;else delete g.logs[d];saveView()});
 }
 function amount(s,step=1){
  if(!/^\d+(\.\d{1,2})?$/.test(s.trim()))throw Error('0以上の数値を小数第2位までで入力してください。');
@@ -605,13 +628,11 @@ $('#file').onchange=async e=>{
 };
 const actions={
  new:()=>goalForm(false),edit:()=>goalForm(true),close:()=>modal.close(),goals,menu,help,
- color:()=>{theme(true);persist();render()},
+ color:()=>{theme(true);coat=another(coats,coat);persist();render();cheer()},
  record:()=>record(today,true),
  history:()=>openBox('すべての記録',history(current(),plan(current()),true)),
  prev:()=>moveMonth(-1),next:()=>moveMonth(1),today:()=>{month=today.slice(0,7);calendar()},
  month:()=>openBox('表示する月','<form><label>年月<input type="month" required id="month" value="'+month+'" min="1000-01" max="9998-12"></label>'+errBox+'<button class="btn primary">表示する</button></form>',()=>{const m=$('#month').value;if(!valid(m+'-01'))throw Error('年月を確認してください。');month=m;modal.close();calendar()}),
- reroll:()=>{let old=mini;mini=0;let html=miniCard(current(),plan(current()));for(let i=0;mini===old&&i<10;i++){mini=0;html=miniCard(current(),plan(current()))}$('#mini').outerHTML=html},
- mini:()=>{const r=current().logs[today];commit(today,(r?.v||0)+mini,r?.n||'')},
  undo:()=>{if(undo)undo();clearToast()},
  delete:()=>ask('目標を削除','「'+current().title+'」とその実績を削除します。','削除する',()=>{
  state.goals=state.goals.filter(g=>g!==current());
@@ -630,7 +651,7 @@ document.addEventListener('click',e=>{
 });
 function dayCheck(){
  const d=now();if(today===d)return;
- today=d;month=d.slice(0,7);mini=0;
+ today=d;month=d.slice(0,7);
  render();if(!modal.open)toast('今日のノルマを更新しました');
 }
 setInterval(dayCheck,15000);
@@ -638,7 +659,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)dayCheck()
 window.addEventListener('pageshow',dayCheck);
 window.addEventListener('storage',e=>{
  if(e.key!==key||!e.newValue)return;
- try{state=validate(JSON.parse(e.newValue));modal.close();mini=0;render();toast('別のタブの変更を反映しました')}catch{}
+ try{state=validate(JSON.parse(e.newValue));modal.close();render();toast('別のタブの変更を反映しました')}catch{}
 });
 render();
 </script>
