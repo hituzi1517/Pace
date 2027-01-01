@@ -253,13 +253,11 @@ footer{flex-direction:column}
 .column small{font-size:11px}
 .column.accent small{color:var(--accent);font-weight:bold}
 #kind{font-size:15px}
-#switcher{display:flex;margin:20px auto 0;gap:4px;padding:4px;border-radius:14px;background:var(--sub);max-width:450px}
+#switcher{display:flex;margin:20px auto 0;gap:4px;padding:4px;border-radius:14px;background:var(--sub);max-width:390px}
 #switcher button{flex:1;border-radius:11px;min-height:40px;font-size:14px;color:var(--dim)}
 #switcher [aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 5px #131e3212}
 #switcher .i{width:17px}
 #switcher button{gap:5px;white-space:nowrap}
-#switcher [data-do="tabGoals"]{flex:.82}
-#switcher [data-do="widget"]{flex:1.12;color:var(--accent)}
 @media(max-width:430px){#switcher button{font-size:13px;gap:4px}}
 @media(max-width:365px){#switcher .i{display:none}}
 .wGuide{gap:10px}
@@ -769,7 +767,7 @@ function history(g,p,all=false){
 function render(){
  observer.disconnect();theme();
  state.habits??=[];
- $('#switcher').innerHTML='<button data-do="tabGoals" aria-pressed="'+(!state.habitTab)+'">'+I('target')+'ノルマ</button><button data-do="tabHabits" aria-pressed="'+!!state.habitTab+'">'+I('calendar')+'日課チェック</button><button type="button" data-do="widget" aria-haspopup="dialog">'+I('widget')+'ウィジェット</button>';
+ $('#switcher').innerHTML='<button data-do="tabGoals" aria-pressed="'+(!state.habitTab)+'">'+I('target')+'ノルマ</button><button data-do="tabHabits" aria-pressed="'+!!state.habitTab+'">'+I('calendar')+'日課チェック</button>';
  if(state.habitTab)return renderHabits();
  const g=current(),p=plan(g),w=warning(g,p);
  const other=state.goals.filter(i=>i!==g&&warning(i,plan(i))&&!i.demo);
