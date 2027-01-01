@@ -253,22 +253,10 @@ footer{flex-direction:column}
 .column small{font-size:11px}
 .column.accent small{color:var(--accent);font-weight:bold}
 #kind{font-size:15px}
-#switcher{display:flex;margin:20px auto 0;gap:4px;padding:4px;border-radius:14px;background:var(--sub);max-width:450px}
+#switcher{display:flex;margin:20px auto 0;gap:4px;padding:4px;border-radius:14px;background:var(--sub);max-width:390px}
 #switcher button{flex:1;border-radius:11px;min-height:40px;font-size:14px;color:var(--dim)}
 #switcher [aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 5px #131e3212}
 #switcher .i{width:17px}
-#switcher button{gap:5px;white-space:nowrap}
-#switcher [data-do="tabGoals"]{flex:.82}
-#switcher [data-do="widget"]{flex:1.12;color:var(--accent)}
-@media(max-width:430px){#switcher button{font-size:13px;gap:4px}}
-@media(max-width:365px){#switcher .i{display:none}}
-.wGuide{gap:10px}
-.wGuide b{font-size:15px}
-.wGuide summary{font-weight:600;color:var(--accent);cursor:pointer;padding:8px 0}
-.wGuide .btn{background:var(--card);color:var(--accent);min-height:44px}
-.wGuide p{line-height:1.65}
-.wGuide .pins{border-top:1px solid var(--line)}
-
 .hhead{margin:24px 0 16px}
 .hhead h1{margin:0;font-size:23px}
 .hhead small{font-size:13px}
@@ -348,7 +336,6 @@ footer{flex-direction:column}
 <script>
 'use strict';
 const paths={
-widget:'M3 4h18v6H3zM3 14h7v6H3zM14 14h7v6h-7z',
 plus:'M12 5v14M5 12h14', down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',edit:'m15 5 4 4M4 20l4.5-1L21 6.5a2 2 0 0 0 0-3l-.5-.5a2 2 0 0 0-3 0L5 15.5Z',more:'M5 12h.01M12 12h.01M19 12h.01',
 calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4',
 flag:'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3.5 2',
@@ -763,7 +750,7 @@ function history(g,p,all=false){
 function render(){
  observer.disconnect();theme();
  state.habits??=[];
- $('#switcher').innerHTML='<button data-do="tabGoals" aria-pressed="'+(!state.habitTab)+'">'+I('target')+'ノルマ</button><button data-do="tabHabits" aria-pressed="'+!!state.habitTab+'">'+I('calendar')+'日課チェック</button><button type="button" data-do="widget" aria-haspopup="dialog">'+I('widget')+'ウィジェット</button>';
+ $('#switcher').innerHTML='<button data-do="tabGoals" aria-pressed="'+(!state.habitTab)+'">'+I('target')+'ノルマ</button><button data-do="tabHabits" aria-pressed="'+!!state.habitTab+'">'+I('calendar')+'日課チェック</button>';
  if(state.habitTab)return renderHabits();
  const g=current(),p=plan(g),w=warning(g,p);
  const other=state.goals.filter(i=>i!==g&&warning(i,plan(i))&&!i.demo);
@@ -951,7 +938,7 @@ function goalForm(edit){
  modal.querySelector('form').oninput=update;update();
 }
 
-const widgetSource="// Scriptable での名前は Pace\n// icon-color: teal; icon-glyph: chart-line;\nconst fm=FileManager.local()\nconst file=fm.joinPath(fm.documentsDirectory(),\"Pace-widget-v1.json\")\nconst widget=new ListWidget()\nconst query=args.queryParameters||{}\nconst preview=!config.runsInWidget&&query.preview==='1'&&!query.pace\nconst family=config.widgetFamily||(preview&&['small','medium','large'].includes(query.family)?query.family:'medium')\nconst small=family==='small', large=['large','extraLarge'].includes(family)\nconst parameter=String(args.widgetParameter||(preview?query.parameter:'')||'').trim()\nconst only=parameter==='日課'\nconst pin=parameter.match(/^ノルマ[:：](.+)$/)\nconst quotaOnly=parameter==='ノルマ'||!!pin\nconst dim=new Color('#A9B6C8'),white=new Color('#F6F9FF')\nlet data=null,updated=false\nfunction parse(s){\n const p=JSON.parse(s)\n if(p.version!=='pace1'||!Array.isArray(p.names)||!/^#[a-f0-9]{6}$/i.test(p.color)||!/^\\d{4}-\\d\\d-\\d\\d$/.test(p.date)||!/^\\d\\d:\\d\\d$/.test(p.time)||![p.count,p.checked].every(Number.isInteger)||p.checked<0||p.checked>p.count)throw Error('データ形式が違います')\n if(p.url&&!/^https:\\/\\/[a-z0-9-]+\\.github\\.io\\//i.test(p.url))p.url=''\n if(!Array.isArray(p.pins))p.pins=[]\n for(const g of [p.goal,...p.pins])if(g&&(![g.ratio,g.all].every(Number.isFinite)||!['title','amount','note','total'].every(k=>typeof g[k]==='string')))throw Error('目標データを確認してください')\n return p\n}\ntry{if(fm.fileExists(file))data=parse(fm.readString(file))}catch(e){}\nconst cloud=null\n// タップ時の動作。Webアプリ起動はiOSの非公式URLスキームを使用。\nconst tapConfig=null\nfunction tapURL(){\n const cfg=tapConfig||{mode:'preview'}\n const previewURL='scriptable:///run/Pace?preview=1&family='+encodeURIComponent(family)+'&parameter='+encodeURIComponent(parameter)\n const page=cfg.url||(data&&data.url)||''\n if(cfg.mode==='webapp'&&/^https:\\/\\/[a-z0-9-]+\\.github\\.io\\//i.test(page))return page.replace(/^https:\\/\\//i,'webapp://')\n if(cfg.mode==='safari'&&/^https:\\/\\/[a-z0-9-]+\\.github\\.io\\//i.test(page))return page\n if(cfg.mode==='shortcut'&&cfg.shortcut)return 'shortcuts://run-shortcut?name='+encodeURIComponent(cfg.shortcut)\n return previewURL\n}\nwidget.url=tapURL()\nlet offline=false\nif(cloud){\n try{\n  const request=new Request(cloud.url)\n  request.method='POST'\n  request.headers={'Content-Type':'text/plain;charset=UTF-8'}\n  request.body=JSON.stringify({secret:cloud.token,action:'read'})\n  request.timeoutInterval=9\n  const rawCloud=await request.loadString()\n  if(rawCloud.trim()==='{}'){\n   if(fm.fileExists(file))fm.remove(file)\n   data=null\n  }else{\n   const latest=parse(rawCloud)\n   if(!data||!data.stamp||latest.stamp>=data.stamp){\n    fm.writeString(file,rawCloud)\n    data=latest\n   }\n  }\n }catch(e){offline=true}\n}\nif(!config.runsInWidget&&!cloud&&!preview){\n let raw=(args.queryParameters||{}).pace\n if(!raw){\n  const a=new Alert()\n  a.title='Pace'\n  a.message='Paceのメニューから進捗を送信できます。'\n  a.addAction('コピーした進捗を読み込む')\n  a.addAction('プレビュー')\n  a.addCancelAction('閉じる')\n  const i=await a.presentAlert()\n  if(i===0)raw=Pasteboard.pasteString()||' '\n }\n if(raw){\n  try{\n   const next=parse(raw)\n   fm.writeString(file,JSON.stringify(next))\n   data=next;updated=true\n  }catch(e){\n   const a=new Alert();a.title='読み込めませんでした';a.message='Paceで「進捗データをコピー」を押して再実行してください。';a.addAction('OK');await a.presentAlert()\n  }\n }\n}\nwidget.backgroundColor=new Color('#151C29')\nwidget.setPadding(13,14,13,14)\nfunction label(box,str,size,color=white,bold=false){\n const t=box.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size)\n t.textColor=color;t.lineLimit=1;t.minimumScaleFactor=0.66\n}\nfunction bar(box,r){\n const track=box.addStack();track.size=new Size(small?116:large?273:126,6)\n track.backgroundColor=new Color('#374354');track.cornerRadius=3\n if(r>0){const fill=track.addStack();fill.size=new Size(Math.max(5,track.size.width*Math.min(1,r)),6);fill.cornerRadius=3;fill.backgroundColor=accent;fill.addSpacer()}\n track.addSpacer()\n}\nconst accent=new Color(data?data.color:'#B5ED86')\nconst pad=n=>String(n).padStart(2,'0'),now=new Date()\nconst day=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())\nfunction quotaView(g){\n const stale=data.date!==day\n const full=large?273:small?116:130\n const title=g.title\n const value=g.expired?g.progress:(g.daily||g.amount)\n const pct=g.expired?g.all:(g.percent==null?Math.floor(g.ratio*100):g.percent)\n const enabled=!(g.growth&&g.expired)\n const word=g.expired?'最終記録':stale?'記録日のノルマ':'今日のノルマ'\n widget.addSpacer()\n label(widget,title,large?20:15,white,true)\n widget.addSpacer(large?15:5)\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function part(){\n  const b=body.addStack();b.layoutVertically();b.size=new Size(full,0);return b\n }\n const b=part()\n if(!small)label(b,word+(enabled?'  '+pct+'%':''),12,dim,true)\n b.addSpacer(3)\n label(b,value,large?29:19,accent,true)\n b.addSpacer(6)\n if(enabled)bar(b,pct/100)\n b.addSpacer(5)\n label(b,(small&&enabled?pct+'%  ':'')+g.note,12,white,true)\n if(!small){\n  body.addSpacer(large?19:16)\n  const other=part()\n  label(other,g.growth?'これまでの累計':'全体の進捗  '+g.all+'%',12,dim,true)\n  other.addSpacer(4)\n  label(other,g.progress||g.total,large?23:16,white,true)\n  other.addSpacer(6)\n  if(!g.growth)bar(other,g.all/100)\n  other.addSpacer(5)\n  label(other,g.span||'',12,dim)\n  if(large&&g.deadline){\n   other.addSpacer(10)\n   label(other,g.deadline==='期限なし'?g.deadline:'期限  '+g.deadline,12,dim)\n   if(g.next&&!stale){other.addSpacer(6);label(other,g.next,13,accent,true)}\n  }\n }\n widget.addSpacer()\n if(stale)label(widget,'過去の記録・Paceで更新',10,dim)\n else if(small)label(widget,g.total,10,dim)\n}\nconst head=widget.addStack()\nlabel(head,quotaOnly&&!small?'Pace  /  ノルマ':'Pace',15,accent,true);head.addSpacer()\nif(data)label(head,offline?'未接続 '+data.date.slice(5):data.date===day?data.time+' 同期':data.date.slice(5).replace('-','/')+' 時点',10,dim)\nif(!data){\n widget.addSpacer();label(widget,'未連携',18,white,true);widget.addSpacer(6)\n label(widget,'Paceのメニューから',12,dim);label(widget,'同期設定を確認してください',12,dim)\n}else{\n if(quotaOnly){\n  const g=pin?[data.goal,...data.pins].find(x=>x&&x.id===pin[1].trim()):data.goal\n  if(g)quotaView(g)\n  else{\n   widget.addSpacer()\n   label(widget,'ノルマ未連携',16,white,true)\n   widget.addSpacer(6)\n   label(widget,pin?'固定する目標を確認':'Paceで目標を選択',12,dim)\n   label(widget,'設定を保存・同期',12,accent)\n   widget.addSpacer()\n  }\n }else{\n const g=only?null:data.goal\n const habits=only||!g||(!small&&data.count>0)\n widget.addSpacer()\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function section(){\n  const b=body.addStack();b.layoutVertically();if(!large)b.size=new Size(small?120:130,0);return b\n }\n if(g){\n  const b=section()\n  label(b,g.title,14,white,true);b.addSpacer(4)\n  label(b,g.amount,20,accent,true);b.addSpacer(5);bar(b,g.ratio);b.addSpacer(5)\n  label(b,g.note,12,white)\n  if(large){b.addSpacer(6);label(b,g.total,12,dim)}\n }\n if(habits){\n  if(g)body.addSpacer(large?17:13)\n  const b=section()\n  label(b,'日課チェック',14,white,true);b.addSpacer(4)\n  label(b,data.checked+' / '+data.count+' 件',20,accent,true);b.addSpacer(5)\n  bar(b,data.count?data.checked/data.count:0);b.addSpacer(5)\n  label(b,!data.count?'日課なし':data.checked===data.count?'すべて記録済み':'未記録 '+(data.count-data.checked)+' 件',12,white)\n  const max=large?(g?3:8):(!small&&!g?4:0)\n  if(max&&data.names.length){\n   if(!large)body.addSpacer(12)\n   const list=large?b:section()\n   for(const name of data.names.slice(0,max)){list.addSpacer(4);label(list,name,12,dim)}\n  }\n }\n widget.addSpacer()\n label(widget,data.date!==day?'過去の記録・Paceを開いて更新':g&&!large?g.total:'送信時点の記録',10,dim)\n }\n}\nwidget.refreshAfterDate=new Date(Date.now()+15*60000)\nScript.setWidget(widget)\nif(!config.runsInWidget){\n if(updated&&(args.queryParameters||{}).quiet==='1'){}\n else if(updated){const a=new Alert();a.title='Pace に保存しました';a.message=data.date+' '+data.time+' の進捗を受信しました。';a.addAction('OK');a.addAction('表示を確認');if(await a.presentAlert()===1)await widget.presentMedium()}\n else if(preview&&small)await widget.presentSmall()\n else if(preview&&large)await widget.presentLarge()\n else await widget.presentMedium()\n}\nScript.complete()\n";
+const widgetSource="// Scriptable での名前は Pace\n// icon-color: teal; icon-glyph: chart-line;\nconst fm=FileManager.local()\nconst file=fm.joinPath(fm.documentsDirectory(),\"Pace-widget-v1.json\")\nconst widget=new ListWidget()\nconst family=config.widgetFamily||'medium'\nconst small=family==='small', large=['large','extraLarge'].includes(family)\nconst only=String(args.widgetParameter||'').trim()==='日課'\nconst dim=new Color('#A9B6C8'),white=new Color('#F6F9FF')\nlet data=null,updated=false\nfunction parse(s){\n const p=JSON.parse(s)\n if(p.version!=='pace1'||!Array.isArray(p.names)||!/^#[a-f0-9]{6}$/i.test(p.color)||!/^\\d{4}-\\d\\d-\\d\\d$/.test(p.date)||!/^\\d\\d:\\d\\d$/.test(p.time)||![p.count,p.checked].every(Number.isInteger)||p.checked<0||p.checked>p.count)throw Error('データ形式が違います')\n if(p.url&&!/^https:\\/\\/[a-z0-9-]+\\.github\\.io\\//i.test(p.url))p.url=''\n if(p.goal&&(![p.goal.ratio,p.goal.all].every(Number.isFinite)||!['title','amount','note','total'].every(k=>typeof p.goal[k]==='string')))throw Error('目標データを確認してください')\n return p\n}\ntry{if(fm.fileExists(file))data=parse(fm.readString(file))}catch(e){}\nconst cloud=null\nlet offline=false\nif(cloud){\n try{\n  const request=new Request(cloud.url)\n  request.method='POST'\n  request.headers={'Content-Type':'text/plain;charset=UTF-8'}\n  request.body=JSON.stringify({secret:cloud.token,action:'read'})\n  request.timeoutInterval=9\n  const rawCloud=await request.loadString()\n  if(rawCloud.trim()==='{}'){\n   if(fm.fileExists(file))fm.remove(file)\n   data=null\n  }else{\n   const latest=parse(rawCloud)\n   if(!data||!data.stamp||latest.stamp>=data.stamp){\n    fm.writeString(file,rawCloud)\n    data=latest\n   }\n  }\n }catch(e){offline=true}\n}\nif(!config.runsInWidget&&!cloud){\n let raw=(args.queryParameters||{}).pace\n if(!raw){\n  const a=new Alert()\n  a.title='Pace'\n  a.message='Paceのメニューから進捗を送信できます。'\n  a.addAction('コピーした進捗を読み込む')\n  a.addAction('プレビュー')\n  a.addCancelAction('閉じる')\n  const i=await a.presentAlert()\n  if(i===0)raw=Pasteboard.pasteString()||' '\n }\n if(raw){\n  try{\n   const next=parse(raw)\n   fm.writeString(file,JSON.stringify(next))\n   data=next;updated=true\n  }catch(e){\n   const a=new Alert();a.title='読み込めませんでした';a.message='Paceで「進捗データをコピー」を押して再実行してください。';a.addAction('OK');await a.presentAlert()\n  }\n }\n}\nwidget.backgroundColor=new Color('#151C29')\nwidget.setPadding(13,14,13,14)\nfunction label(box,str,size,color=white,bold=false){\n const t=box.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size)\n t.textColor=color;t.lineLimit=1;t.minimumScaleFactor=0.66\n}\nfunction bar(box,r){\n const track=box.addStack();track.size=new Size(small?116:large?273:126,6)\n track.backgroundColor=new Color('#374354');track.cornerRadius=3\n if(r>0){const fill=track.addStack();fill.size=new Size(Math.max(5,track.size.width*Math.min(1,r)),6);fill.cornerRadius=3;fill.backgroundColor=accent;fill.addSpacer()}\n track.addSpacer()\n}\nconst accent=new Color(data?data.color:'#B5ED86')\nconst pad=n=>String(n).padStart(2,'0'),now=new Date()\nconst day=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())\nconst head=widget.addStack()\nlabel(head,'Pace',15,accent,true);head.addSpacer()\nif(data)label(head,offline?'未接続 '+data.date.slice(5):data.date===day?data.time+' 同期':data.date.slice(5).replace('-','/')+' 時点',10,dim)\nif(!data){\n widget.addSpacer();label(widget,'未連携',18,white,true);widget.addSpacer(6)\n label(widget,'Paceのメニューから',12,dim);label(widget,'同期設定を確認してください',12,dim)\n}else{\n if(data.url)widget.url=data.url\n const g=only?null:data.goal\n const habits=only||!g||(!small&&data.count>0)\n widget.addSpacer()\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function section(){\n  const b=body.addStack();b.layoutVertically();if(!large)b.size=new Size(small?120:130,0);return b\n }\n if(g){\n  const b=section()\n  label(b,g.title,14,white,true);b.addSpacer(4)\n  label(b,g.amount,20,accent,true);b.addSpacer(5);bar(b,g.ratio);b.addSpacer(5)\n  label(b,g.note,12,white)\n  if(large){b.addSpacer(6);label(b,g.total,12,dim)}\n }\n if(habits){\n  if(g)body.addSpacer(large?17:13)\n  const b=section()\n  label(b,'日課チェック',14,white,true);b.addSpacer(4)\n  label(b,data.checked+' / '+data.count+' 件',20,accent,true);b.addSpacer(5)\n  bar(b,data.count?data.checked/data.count:0);b.addSpacer(5)\n  label(b,!data.count?'日課なし':data.checked===data.count?'すべて記録済み':'未記録 '+(data.count-data.checked)+' 件',12,white)\n  const max=large?(g?3:8):(!small&&!g?4:0)\n  if(max&&data.names.length){\n   if(!large)body.addSpacer(12)\n   const list=large?b:section()\n   for(const name of data.names.slice(0,max)){list.addSpacer(4);label(list,name,12,dim)}\n  }\n }\n widget.addSpacer()\n label(widget,data.date!==day?'過去の記録・Paceを開いて更新':g&&!large?g.total:'送信時点の記録',10,dim)\n}\nwidget.refreshAfterDate=new Date(Date.now()+15*60000)\nScript.setWidget(widget)\nif(!config.runsInWidget){\n if(updated&&(args.queryParameters||{}).quiet==='1'){}\n else if(updated){const a=new Alert();a.title='Pace に保存しました';a.message=data.date+' '+data.time+' の進捗を受信しました。';a.addAction('OK');a.addAction('表示を確認');if(await a.presentAlert()===1)await widget.presentMedium()}\n else await widget.presentMedium()\n}\nScript.complete()\n";
 const relaySource="// Pace 専用。非公開で管理し、GitHubにアップロードしないでください。\nconst SECRET=\"__TOKEN__\";\nfunction doPost(e){\n const out=x=>ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);\n let q;\n try{q=JSON.parse(e.postData.contents)}catch(_){return out({error:'invalid'})}\n if(!q||q.secret!==SECRET)return out({error:'key'});\n const db=PropertiesService.getScriptProperties();\n if(q.action==='read')return ContentService.createTextOutput(db.getProperty('latest')||'{}').setMimeType(ContentService.MimeType.JSON);\n const lock=LockService.getScriptLock();lock.waitLock(5000);\n try{\n  if(q.action==='delete'){db.deleteProperty('latest');return out({ok:true})}\n  if(q.action!=='write'||!q.data||q.data.version!=='pace1'||!Number.isSafeInteger(q.data.stamp))return out({error:'invalid'});\n  const value=JSON.stringify(q.data);\n  if(Utilities.newBlob(value).getBytes().length>8800)return out({error:'size'});\n  const old=JSON.parse(db.getProperty('latest')||'{}');\n  if(old.stamp>q.data.stamp)return out({error:'older'});\n  db.setProperty('latest',value);\n  return out({ok:true});\n }finally{lock.releaseLock()}\n}\n";
 const syncKey=key+':widget-config';
 let sync={mode:'off'},pending=false,lastStamp=0;
@@ -970,7 +957,7 @@ function reportSync(t){
 async function relayCall(cfg,action,data){
  const res=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({secret:cfg.token,action,data}),credentials:'omit',keepalive:true});
  const result=await res.json();
- if(!result.ok)throw Error(result.error==='size'?'容量超過。固定目標や共有する日課名を減らしてください。':result.error==='key'?'接続キーが違います。中継コードを再設定してください。':'同期できません。URLと公開設定を確認してください。');
+ if(!result.ok)throw Error(result.error==='size'?'容量超過。日課名の共有をオフにしてください。':result.error==='key'?'接続キーが違います。中継コードを再設定してください。':'同期できません。URLと公開設定を確認してください。');
 }
 function autoSync(userSave=false){
  if(sync.mode==='off'||broken)return;
@@ -982,7 +969,7 @@ function autoSync(userSave=false){
  lastSignature=signature;
  if(sync.mode==='local'){
   const url='scriptable:///run/Pace?pace='+encodeURIComponent(JSON.stringify(data))+'&quiet=1';
-  if(url.length>3800){reportSync('送信サイズ超過。固定目標を減らすか、Google同期を選択してください。');return}
+  if(url.length>3800){reportSync('送信サイズ超過。日課名を減らしてください。');return}
   location.href=url;return;
  }
  const stamp=lastStamp=Math.max(Date.now(),lastStamp+1);
@@ -997,37 +984,11 @@ function autoSync(userSave=false){
  });
 }
 let lastSignature='';
-const tapKey=key+':widget-tap';
-function setupTapSettings(){
- const select=$('#tapMode'),page=$('#tapPage'),shortcut=$('#tapShortcut'),hint=$('#tapHint');
- const defaultURL=location.origin+location.pathname;
- let saved={};
- try{saved=JSON.parse(localStorage.getItem(tapKey)||'{}')||{}}catch{}
- select.value=['webapp','preview','shortcut','safari'].includes(saved.mode)?saved.mode:'webapp';
- page.value=saved.url||defaultURL;shortcut.value=saved.shortcut||'Paceを開く';
- const show=()=>{
-  $('#tapPageRow').hidden=!['webapp','safari'].includes(select.value);
-  $('#tapShortcutRow').hidden=select.value!=='shortcut';
-  hint.textContent=({webapp:'iOSの非公式起動方式。ホーム画面に追加したPaceのURLを指定します。動作しない場合や別のWebアプリが開く場合は、Scriptable表示に切り替えてください。',preview:'Safariを開かず、Scriptable内で最新のノルマや日課を表示します。',shortcut:'ショートカットで同じ名前のものを作成し、「URLを開く」に webapp:// から始まるホーム画面版PaceのURLを指定します。こちらもiOSの挙動に依存します。',safari:'通常のWebページを開きます。ホーム画面版とは記録が分かれることがあります。'})[select.value];
- };
- select.onchange=show;show();
- return ()=>{
-  const v={mode:select.value,url:'',shortcut:''};
-  if(['webapp','safari'].includes(v.mode)){
-   try{const u=new URL(page.value.trim());if(u.protocol!=='https:'||u.origin!==location.origin||!u.hostname.endsWith('.github.io')||u.username||u.password)throw Error();v.url=u.href.split('#')[0];}
-   catch{throw Error('ホーム画面のPaceと同じGitHub PagesのURLを入力してください。');}
-  }
-  if(v.mode==='shortcut'){v.shortcut=shortcut.value.trim();if(!v.shortcut)throw Error('ショートカット名を入力してください。');}
-  try{localStorage.setItem(tapKey,JSON.stringify(v))}catch{}
-  return v;
- };
-}
 function setupSync(){
  if(!sync.token){
   sync.token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
   if(!storeSync()){syncStatus('設定を保存できません');return}
  }
- const getTap=setupTapSettings();
  const mode=$('#wMode'),url=$('#relayURL'),names=$('#shareNames');
  mode.value=sync.mode;url.value=sync.url||'';names.checked=!!sync.names;
  const show=()=>{
@@ -1036,18 +997,14 @@ function setupSync(){
  };
  mode.onchange=show;show();syncStatus(sync.status||'');
  $('#gasCopy').onclick=()=>widgetCopy(relaySource.replace('__TOKEN__',sync.token));
- const showCode=(manual)=>{
-  if(mode.value==='cloud'&&!validRelay(url.value.trim())){ $('#wsCodeError').textContent='先に /exec で終わるウェブアプリURLを入力してください。';return syncStatus('先にウェブアプリURLを入力してください。'); }
-  $('#wsCodeError').textContent='';
+ $('#wsCode').onclick=()=>{
+  if(mode.value==='cloud'&&!validRelay(url.value.trim()))return syncStatus('先にウェブアプリURLを入力してください。');
   const cfg=mode.value==='cloud'?{url:url.value.trim(),token:sync.token}:null;
-  let tap;try{tap=getTap()}catch(e){$('#wsCodeError').textContent=e.message;return;}
-  widgetCopy(widgetSource.replace('const cloud=null','const cloud='+JSON.stringify(cfg)).replace('const tapConfig=null',()=> 'const tapConfig='+JSON.stringify(tap)),manual);
+  widgetCopy(widgetSource.replace('const cloud=null','const cloud='+JSON.stringify(cfg)));
  };
- $('#wsCode').onclick=()=>showCode(false);
- $('#wsShow').onclick=()=>showCode(true);
  $('#syncSave').onclick=()=>{
   if(mode.value==='cloud'&&!validRelay(url.value.trim()))return syncStatus('末尾が /exec のウェブアプリURLを確認してください。');
-  sync={mode:mode.value,url:url.value.trim(),token:sync.token,names:names.checked,pins:Array.from(modal.querySelectorAll('[data-pin]:checked'),el=>el.dataset.pin)};
+  sync={mode:mode.value,url:url.value.trim(),token:sync.token,names:names.checked};
   if(!storeSync()){sync.mode='off';return syncStatus('保存できませんでした。')}
   pending=false;lastSignature='';
   reportSync(sync.mode==='cloud'?'接続中…':sync.mode==='local'?'アプリ起動方式を設定しました':'自動同期を停止しました');
@@ -1059,83 +1016,41 @@ function setupSync(){
  };
 }
 
-function pinnedGoals(){
- const list=Array.isArray(sync.pins)?sync.pins:[];
- return state.goals.filter(g=>!g.demo&&list.includes(g.id));
-}
-function widgetGoal(g){
- if(!g||g.demo)return null;
- const p=plan(g),growth=growing(g);
+function widgetSnapshot(include=$('#shareNames').checked){
+ const g=current(),p=plan(g),hs=habits(),growingMode=growing(g);
  const finished=!p.left||p.expired;
- const n=finished&&!growth?p.done:p.logged,t=finished&&!growth?g.total:p.target;
- const span=noEnd(g)?'第'+p.index+'日':p.expired?'期間終了':p.future?'開始 '+md(g.start):'残り'+p.days+'日';
- return {
-  id:g.id,title:g.title,amount:f(n)+' / '+f(t)+' '+g.unit,
+ const n=finished&&!growingMode?p.done:p.logged,t=finished&&!growingMode?g.total:p.target;
+ const goal=g.demo?null:{
+  title:g.title,amount:f(n)+' / '+f(t)+' '+g.unit,
   ratio:t?Math.min(1,n/t):0,all:g.total?pct(p.done,g.total):0,
   note:!p.left?'目標達成':p.expired?'期間終了':p.future?'開始 '+md(g.start):!p.target?'予定なし':p.need?'あと '+f(p.need)+g.unit:'本日達成',
-  total:(growth?'累計 '+f(p.done)+g.unit:'全体 '+pct(p.done,g.total)+'%')+' ・ '+span,
-  daily:f(p.logged)+' / '+f(p.expired?0:p.target)+' '+g.unit,
-  percent:p.target?pct(p.logged,p.target):0,
-  progress:f(p.done)+(growth?'':' / '+f(g.total))+' '+g.unit,
-  span,growth,expired:p.expired,finished:!p.left,
-  next:stairs(g)&&!finished&&!p.future&&today<g.end?'明日の予定 '+f(planned(g,dayNo(g,today)+1))+g.unit:'',
-  deadline:noEnd(g)?'期限なし':g.end.replaceAll('-','/')
+  total:(growingMode?'累計 '+f(p.done)+g.unit:'全体 '+pct(p.done,g.total)+'%')+(noEnd(g)?' ・ '+p.index+'日目':p.expired?'':' ・ 残り'+p.days+'日')
  };
-}
-function widgetSnapshot(include=!!sync.names){
- const hs=habits(),goal=widgetGoal(current());
- const pins=pinnedGoals().filter(g=>g.id!==goal?.id).map(widgetGoal);
- return {version:'pace1',date:today,time:new Date().toTimeString().slice(0,5),color:palette[state.color],goal,pins,
+ return {version:'pace1',date:today,time:new Date().toTimeString().slice(0,5),color:palette[state.color],goal,
  url:location.hostname.endsWith('.github.io')?location.origin+location.pathname:'',
  count:hs.length,checked:hs.filter(h=>h.days[today]).length,
  names:include?hs.slice().sort((a,b)=>Number(!!a.days[today])-Number(!!b.days[today])).map(h=>(h.days[today]?'✓ ':'○ ')+h.name):[]};
 }
-function widgetCopy(text,manual=false){
- const status=$('#wsStatus'),field=$('#wsText');
- field.hidden=false;field.value=text;field.style.height='180px';
- $('#wsTools').hidden=false;
- const select=()=>{field.focus();field.select();field.setSelectionRange(0,field.value.length);};
- $('#wsSelect').onclick=select;
- $('#wsDownload').onclick=()=>{const u=URL.createObjectURL(new Blob([field.value],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='Pace-script.js';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);};
- field.scrollIntoView({block:'center'});
- status.textContent='コードを表示しました。コピーできない場合は全選択して手動でコピーしてください。';
- if(manual){select();return Promise.resolve(false);}
- const fallback=()=>{select();try{if(document.execCommand('copy')){status.textContent='コピーしました。';return true;}}catch{}status.textContent='自動コピーできませんでした。選択した文字を手動でコピーしてください。';return false;};
- try{if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(text).then(()=>{status.textContent='コピーしました。';toast('コピーしました');return true;},fallback);}catch{}
- return Promise.resolve(fallback());
-}
-function pinPanel(){
- const goals=state.goals.filter(g=>!g.demo);
- return '<div class="stack box wGuide"><b>ノルマ専用ウィジェット</b>'+
- (goals.length?'<p>表示する目標　<strong>'+E(current().title)+'</strong></p><p>iPhoneのホーム画面でScriptableのウィジェットを長押し →「ウィジェットを編集」→ Script に「Pace」を選び、Parameter に「ノルマ」を貼り付けます。</p><button type="button" class="btn" data-param="ノルマ">「ノルマ」をコピー</button><details class="pins"><summary>表示する目標を固定する</summary><p class="help" style="margin:10px 0">固定したい目標をチェックして「設定を保存・同期」を押してください。固定用の値をコピーし、ウィジェットの Parameter に貼り付けます。チェックした目標は選択中の目標に加えて送信されます。</p>'+
- goals.map(g=>'<div style="padding:10px 0;border-top:1px solid var(--line)"><label class="row"><input type="checkbox" data-pin="'+g.id+'" '+(pinnedGoals().includes(g)?'checked':'')+'><b>'+E(g.title)+'</b></label><button type="button" class="accent small" style="min-height:36px" data-code="'+g.id+'">固定用Parameterをコピー</button></div>').join('')+'</details>':'<p class="help">サンプルは送信されません。まず自分の目標を追加してください。</p><button type="button" class="btn" data-do="new">目標を追加</button>')+'</div>';
+async function widgetCopy(text){
+ const status=$('#wsStatus');
+ try{await navigator.clipboard.writeText(text);status.textContent='コピーしました。';toast('コピーしました')}
+ catch{const field=$('#wsText');field.hidden=false;field.value=text;field.focus();field.select();status.textContent='下の欄を全選択してコピーしてください。'}
 }
 function widgetMenu(){
- openBox('Scriptable 連携','<div class="stack">'+pinPanel()+'<div class="stack box wGuide"><b>日課専用ウィジェット</b><p>日課　'+habits().length+'件</p><button type="button" class="btn" data-param="日課">「日課」をコピー</button><label class="row"><input id="shareNames" type="checkbox">日課名と個別のチェック状態も含める</label></div><div class="stack box"><label>自動同期<select id="wMode"><option value="off">オフ（手動）</option><option value="local">保存時にScriptableを開く</option><option value="cloud">バックグラウンド同期（Google）</option></select></label><p id="localInfo" class="help">下のScriptableコードを更新してください。保存するとアプリが切り替わります。iOSの確認が出る場合があります。</p><div class="stack" id="cloudBox"><p>① 中継コードをコピーして、自分のGoogle Apps Scriptの新規プロジェクトに貼り付けます。</p><button class="btn" id="gasCopy">中継コードをコピー</button><a href="https://script.google.com/home" target="_blank" rel="noopener" class="accent">Apps Script を開く ↗</a><p>② デプロイ → 新しいデプロイ → ウェブアプリ。実行者は自分、アクセスは全員（ログイン不要）を選択。発行されたURLを貼り付けます。</p><input id="relayURL" type="url" placeholder="https://script.google.com/macros/s/…/exec"><p>③ 設定を保存し、送信済みと出たら下のScriptableコードをコピーして、Paceの中身を置き換えてください。</p><p class="help">最新の表示情報を自分のGoogleに保存します。両コードには専用キーが含まれます。共有・公開せず、同じ端末のPaceで設定してください。</p></div><button class="btn primary" id="syncSave">設定を保存・同期</button><small id="syncNote"></small><details><summary>同期をやめるとき</summary><p>オフにして保存し、必要なら中継データを削除してください。Scriptableもオフ用のコードに戻してください。</p><button class="btn" id="eraseCloud">中継データを削除</button></details></div><button class="btn primary" id="wsSend">ウィジェットに送る</button><p class="help">自動同期がオフの場合は毎回送信してください。ホーム画面への反映には時間がかかる場合があります。メモや過去の記録は送りません。</p><div class="stack box"><b>ウィジェットをタップしたとき</b><label>開く方法<select id="tapMode"><option value="webapp">ホーム画面版Pace（試験的）</option><option value="preview">Scriptableで進捗表示（Safariを開かない）</option><option value="shortcut">ショートカットを実行</option><option value="safari">通常のブラウザで開く</option></select></label><label id="tapPageRow">ホーム画面版PaceのURL<input id="tapPage" type="url" autocomplete="off" spellcheck="false"></label><label id="tapShortcutRow" hidden>ショートカット名<input id="tapShortcut" autocomplete="off"></label><p class="help" id="tapHint"></p><p class="help">変更後は下のスクリプトをコピーし、ScriptableのPaceを置き換えてください。自動同期の設定はそのまま使えます。</p></div><div class="stack box"><b>スクリプトの設定・更新</b><button id="wsCode" class="btn">スクリプトをコピー</button><button id="wsShow" class="btn">スクリプトを表示（手動コピー）</button><p class="help" id="wsCodeError" role="status"></p><p>Scriptableの「＋」で新規作成し、貼り付けて名前を Pace にします。上のボタンで送信したら、ホーム画面にScriptableのウィジェットを追加し、編集画面で Pace を選んでください。</p><p class="help">Parameter は「ノルマ」で目標のみ、「日課」で日課のみ。空欄なら従来の自動表示です。</p></div><button class="btn" id="wsData">進捗データをコピー</button><p class="help">送信できない場合は進捗をコピーし、ScriptableでPaceを実行して「コピーした進捗を読み込む」を選択します。</p><p id="wsStatus" class="accent" role="status"></p><div id="wsTools" class="stack" hidden><button id="wsSelect" class="btn">全文を選択</button><button id="wsDownload" class="btn">表示中のコードを .js で保存</button><p class="help">接続キーを含む場合があります。公開しないでください。</p></div><textarea id="wsText" hidden readonly style="-webkit-user-select:text;user-select:text"></textarea></div>');
- modal.querySelectorAll('[data-code],[data-param]').forEach(btn=>btn.onclick=async()=>{
-  const value=btn.dataset.param||'ノルマ:'+btn.dataset.code;
-  const ok=await widgetCopy(value);
-  if(ok){
-   const label=btn.dataset.param?'「'+value+'」をコピー':'固定用Parameterをコピー';
-   btn.textContent='コピーしました';
-   setTimeout(()=>{btn.textContent=label},1800);
-  }else{
-   $('#wsText').scrollIntoView({block:'center'});
-  }
- });
+ openBox('Scriptable 連携','<div class="stack"><div class="box">送信する目標　'+(current().demo?'なし（サンプル）':E(current().title))+'<br>日課　'+habits().length+'件</div><label class="row"><input id="shareNames" type="checkbox">日課名と個別のチェック状態も含める</label><div class="stack box"><label>自動同期<select id="wMode"><option value="off">オフ（手動）</option><option value="local">保存時にScriptableを開く</option><option value="cloud">バックグラウンド同期（Google）</option></select></label><p id="localInfo" class="help">下のScriptableコードを更新してください。保存するとアプリが切り替わります。iOSの確認が出る場合があります。</p><div class="stack" id="cloudBox"><p>① 中継コードをコピーして、自分のGoogle Apps Scriptの新規プロジェクトに貼り付けます。</p><button class="btn" id="gasCopy">中継コードをコピー</button><a href="https://script.google.com/home" target="_blank" rel="noopener" class="accent">Apps Script を開く ↗</a><p>② デプロイ → 新しいデプロイ → ウェブアプリ。実行者は自分、アクセスは全員（ログイン不要）を選択。発行されたURLを貼り付けます。</p><input id="relayURL" type="url" placeholder="https://script.google.com/macros/s/…/exec"><p>③ 設定を保存し、送信済みと出たら下のScriptableコードをコピーして、Paceの中身を置き換えてください。</p><p class="help">最新の表示情報を自分のGoogleに保存します。両コードには専用キーが含まれます。共有・公開せず、同じ端末のPaceで設定してください。</p></div><button class="btn primary" id="syncSave">設定を保存・同期</button><small id="syncNote"></small><details><summary>同期をやめるとき</summary><p>オフにして保存し、必要なら中継データを削除してください。Scriptableもオフ用のコードに戻してください。</p><button class="btn" id="eraseCloud">中継データを削除</button></details></div><button class="btn primary" id="wsSend">ウィジェットに送る</button><p class="help">自動同期がオフの場合は毎回送信してください。ホーム画面への反映には時間がかかる場合があります。メモや過去の記録は送りません。</p><div class="stack box"><b>初回の設定</b><button id="wsCode" class="btn">スクリプトをコピー</button><p>Scriptableの「＋」で新規作成し、貼り付けて名前を Pace にします。上のボタンで送信したら、ホーム画面にScriptableのウィジェットを追加し、編集画面で Pace を選んでください。</p><p class="help">小は選択中の目標、中・大は日課も表示。Parameter に「日課」と入れると日課専用になります。</p></div><button class="btn" id="wsData">進捗データをコピー</button><p class="help">送信できない場合は進捗をコピーし、ScriptableでPaceを実行して「コピーした進捗を読み込む」を選択します。</p><p id="wsStatus" class="accent" role="status"></p><textarea id="wsText" hidden readonly></textarea></div>');
  setupSync();$('#syncNote').textContent=sync.status||'';
- $('#wsData').onclick=()=>{dayCheck();widgetCopy(JSON.stringify(widgetSnapshot($('#shareNames').checked)))};
+ $('#wsData').onclick=()=>{dayCheck();widgetCopy(JSON.stringify(widgetSnapshot()))};
  $('#wsSend').onclick=()=>{
   if(sync.mode==='cloud'){lastSignature='';autoSync();return}
   dayCheck();
-  const raw=JSON.stringify(widgetSnapshot($('#shareNames').checked)),url='scriptable:///run/Pace?pace='+encodeURIComponent(raw);
+  const raw=JSON.stringify(widgetSnapshot()),url='scriptable:///run/Pace?pace='+encodeURIComponent(raw);
   if(url.length>3800){$('#wsStatus').textContent='データ量が多いため「進捗データをコピー」を使ってください。';return}
   location.href=url;
  };
 }
 
 function menu(){
- openBox('メニュー','<div class="stack"><button class="btn" data-do="widget">'+I('up')+'Scriptable 連携</button><button class="btn" data-do="goals"'+I('flag')+'目標の一覧・切り替え</button><button class="btn" data-do="edit">'+I('edit')+'今の目標を編集</button><div class="stack box"><b>表示モード</b><div class="chips">'+Object.entries(schemes).map(([v,name])=>'<button class="btn '+(mode()===v?'active':'')+'" data-scheme-mode="'+v+'" aria-pressed="'+(mode()===v)+'">'+name+'</button>').join('')+'</div><p class="help">「自動」では端末のライト・ダーク設定に連動します。</p><b>アクセントカラー</b><div class="spread" style="gap:5px">'+palette.map((c,i)=>'<button aria-label="配色 '+(i+1)+'" style="--night:'+c+';--day:'+daylight[i]+';background:var(--swatch);color:var(--on);border-radius:50%;width:11%;aspect-ratio:1" data-color="'+i+'">'+(state.color===i?I('check'):'')+'</button>').join('')+'</div><label class="row"><input type="checkbox" id="shuffle" '+(state.shuffle?'checked':'')+'>記録するたびに色を変える</label></div><button class="btn" data-do="help">'+I('info')+'ノルマの計算方法</button><button class="btn" data-do="export">'+I('save')+'バックアップを書き出す</button><button class="btn" data-do="import">'+I('up')+'バックアップを読み込む</button><p class="help">データはこの端末のブラウザに保存されます。別の端末への移行やサイトデータを消す前に、バックアップを保存してください。</p></div>');
+ openBox('メニュー','<div class="stack"><button class="btn" data-do="widget">'+I('up')+'Scriptable 連携</button><button class="btn" data-do="goals">'+I('flag')+'目標の一覧・切り替え</button><button class="btn" data-do="edit">'+I('edit')+'今の目標を編集</button><div class="stack box"><b>表示モード</b><div class="chips">'+Object.entries(schemes).map(([v,name])=>'<button class="btn '+(mode()===v?'active':'')+'" data-scheme-mode="'+v+'" aria-pressed="'+(mode()===v)+'">'+name+'</button>').join('')+'</div><p class="help">「自動」では端末のライト・ダーク設定に連動します。</p><b>アクセントカラー</b><div class="spread" style="gap:5px">'+palette.map((c,i)=>'<button aria-label="配色 '+(i+1)+'" style="--night:'+c+';--day:'+daylight[i]+';background:var(--swatch);color:var(--on);border-radius:50%;width:11%;aspect-ratio:1" data-color="'+i+'">'+(state.color===i?I('check'):'')+'</button>').join('')+'</div><label class="row"><input type="checkbox" id="shuffle" '+(state.shuffle?'checked':'')+'>記録するたびに色を変える</label></div><button class="btn" data-do="help">'+I('info')+'ノルマの計算方法</button><button class="btn" data-do="export">'+I('save')+'バックアップを書き出す</button><button class="btn" data-do="import">'+I('up')+'バックアップを読み込む</button><p class="help">データはこの端末のブラウザに保存されます。別の端末への移行やサイトデータを消す前に、バックアップを保存してください。</p></div>');
  if(state.habitTab)modal.querySelectorAll('[data-do="goals"],[data-do="edit"],[data-do="help"]').forEach(el=>el.remove());
  $('#shuffle').onchange=e=>{state.shuffle=e.target.checked;persist()};
 }
