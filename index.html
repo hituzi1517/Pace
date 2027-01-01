@@ -429,12 +429,46 @@ function previewSteps(g){
  const n=lengthOf(g),xs=Array.from({length:Math.min(n,5)},(_,j)=>f(planned(g,j+1)));
  return '初日から　'+xs.join(' → ')+g.unit+(n>5?' …':'')+(n>5&&!noEnd(g)?'\n最終日　'+f(planned(g,n))+g.unit:'')+(allocated(g)&&Math.min(planned(g,1),planned(g,n))===0?'\n合計が日数より少ないため、0の日があります。':'');
 }
+// Reallocate remaining work using the original staircase and a uniform offset.
+function redistributed(g,d,opening){
+ const i=dayNo(g,d)-1,base=schedule(g).subarray(i),n=base.length;
+ const cap=(g.cap||opening)/g.step,total=Math.min(opening/g.step,cap*n);
+ let lo=-g.total/g.step,hi=cap;
+ for(let k=0;k<55;k++){
+  const mid=(lo+hi)/2;let sum=0;
+  for(const q of base)sum+=Math.max(0,Math.min(cap,q/g.step+mid));
+  if(sum<total)lo=mid;else hi=mid;
+ }
+ const out=Array.from(base,q=>Math.max(0,Math.min(cap,Math.floor(q/g.step+hi+1e-7))));
+ let rest=total-out.reduce((a,b)=>a+b,0);
+ const order=g.kind==='stairsDown'?out.map((_,j)=>j):out.map((_,j)=>j).reverse();
+ for(const j of order)if(rest>0&&out[j]<cap){out[j]++;rest--}
+ for(const j of order.slice().reverse())if(rest<0&&out[j]>0){out[j]--;rest++}
+ return out.map(q=>q*g.step);
+}
+function stairForecast(g,d){
+ if(!allocated(g)){
+  if(d<=today)return plan(g,d).target;
+  const copy={...g,logs:{...g.logs}};
+  for(let x=today<g.start?g.start:today;x<d;x=add(x,1))copy.logs[x]={v:Math.max(copy.logs[x]?.v||0,plan(copy,x).target)};
+  return plan(copy,d).target;
+ }
+ if(d<=today)return plan(g,d).target;
+ if(d>g.end)return 0;
+ const p=plan(g),start=today<g.start?g.start:today;
+ const opening=Math.max(0,p.opening-Math.max(0,p.logged-p.target));
+ return redistributed(g,start,opening)[diff(start,d)]||0;
+}
 function plan(g,d=today){
  const rows=Object.entries(g.logs).filter(([k])=>k<=d).sort(([a],[b])=>a.localeCompare(b));
  const done=rows.reduce((s,[,r])=>s+r.v,0), logged=g.logs[d]?.v||0, left=Math.max(0,g.total-done);
  const future=d<g.start,expired=d>g.end, start=future?g.start:d, days=Math.max(0,diff(start,g.end)+1);
  if(growing(g)){
-  const index=dayNo(g,d),target=planned(g,index);
+  const index=dayNo(g,d),base=planned(g,index);
+  let expected=0;for(let j=1;j<index;j++)expected+=planned(g,j);
+  const actual=rows.filter(([k])=>k>=g.start&&k<d).reduce((a,[,r])=>a+r.v,0);
+  const debt=Math.max(0,expected-actual),span=g.open?7:Math.max(1,days);
+  const target=Math.min(g.cap||Infinity,base+Math.ceil(debt/span/g.step)*g.step);
   return {days,rows,done,left:Infinity,logged,future,expired,target,need:Math.max(0,target-logged),index};
  }
  const opening=Math.max(0,g.total-done+logged), cap=g.cap||Infinity;
@@ -445,7 +479,7 @@ function plan(g,d=today){
  const lo=Math.min(g.rate,105),rate=g.random?lo+seed%(g.rate-lo+1):g.rate;
  const base=days?opening/days:0;
  const adjusted=!stairs(g)&&days&&opening*rate>cap*days*100;
- const target=allocated(g)?(days?Math.min(opening,planned(g,dayNo(g,d))):0):days?Math.min(opening,cap,Math.ceil(opening*rate/(days*100*g.step))*g.step):0;
+ const target=allocated(g)?(days?redistributed(g,start,opening)[0]:0):days?Math.min(opening,cap,Math.ceil(opening*rate/(days*100*g.step))*g.step):0;
  const need=Math.max(0,target-logged);
  const minToday=days&&g.cap?Math.max(0,left-(days-1)*cap):0;
  const shortage=days&&g.cap?Math.max(0,minToday-Math.max(0,cap-logged)):0;
@@ -455,15 +489,16 @@ function plan(g,d=today){
 }
 function warning(g,p){
  const u=E(g.unit);
- if(growing(g))return null;
- if(p.late)return ['期限を過ぎています','残りは '+f(p.left)+u+' です。期限を延ばすとノルマを再計算できます。',true];
- if(!p.risk){
-  if(allocated(g)&&!p.future&&!p.expired&&p.left){
-   const scheduled=schedule(g).subarray(dayNo(g,today)).reduce((a,b)=>a+b,0)+p.need;
-   if(p.left>scheduled)return ['予定より '+f(p.left-scheduled)+u+' 遅れています','期限までに、日別の予定に加えてこの分を進めましょう。'];
-  }
+ if(growing(g)){
+  if(g.open||p.future||p.expired||!g.cap)return null;
+  let expected=0;for(let j=1;j<=lengthOf(g);j++)expected+=planned(g,j);
+  const remaining=Math.max(0,expected-p.done);
+  if(remaining>p.days*g.cap-p.logged)return ['今の上限では間に合いません','期限または上限を見直してください。',true];
+  if(remaining>(p.days-1)*g.cap)return ['今日の最低ライン','あと '+f(remaining-(p.days-1)*g.cap)+u+' 必要です。'];
   return null;
  }
+ if(p.late)return ['期限を過ぎています','残りは '+f(p.left)+u+' です。期限を延ばすとノルマを再計算できます。',true];
+ if(!p.risk)return null;
  if(p.shortage)return ['今の上限では間に合いません','1日'+f(g.cap)+u+'ずつ進めても、期限までに'+f(p.shortage)+u+'足りません。期限やゴールを見直しましょう。',true];
  if(p.days===1)return ['今日が期限です','ゴールまであと '+f(p.left)+u+' です。'];
  return ['今日の最低ラインまで、あと'+f(p.minToday)+u,'このまま明日を迎えると、等倍でも1日'+f(g.cap)+u+'の上限を超えてしまいます。'];
@@ -709,10 +744,10 @@ function stairChart(g,p){
  offset=start-base;
  const data=Array.from({length:Math.min(n,7)},(_,j)=>{
   const d=add(g.start,start+j-1);
-  return {d,q:planned(g,start+j),v:g.logs[d]?.v||0};
+  return {d,q:stairForecast(g,d),v:g.logs[d]?.v||0};
  });
  const highest=Math.max(g.step,...data.map(x=>Math.max(x.v,x.q)));
- const hits=p.rows.filter(([d,r])=>r.v>0&&r.v>=planned(g,dayNo(g,d))).length;
+ const hits=p.rows.filter(([d,r])=>r.v>0&&r.v>=plan(g,d).target).length;
  const stats=growing(g)?[['累計',f(p.done),u],['達成日数',hits,'日'],[decreasing(g)?'毎日の減少':'毎日の増加',(decreasing(g)?'−':'+')+f(g.inc),u]]:[['達成率',pct(p.done,g.total),'%'],['完了',f(p.done),u],['残り',f(p.left),u]];
  return '<div class="spread"><h2>'+I('chart')+'日別ノルマ</h2><div class="legend row"><span>実績</span><span>予定</span></div></div><div class="stats">'+stats.map(([t,v,s],j)=>'<div class="stat"><small>'+t+'</small><b class="'+(j?'':'accent')+'">'+v+'</b><em>'+s+'</em></div>').join('')+'</div>'+
  '<div class="bars">'+data.map(({d,q,v})=>'<button data-view="'+d+'" class="column '+(d===today?'accent':'')+'"><span>'+f(q)+'</span><div><i style="height:'+100*v/highest+'%"></i><em style="bottom:'+100*q/highest+'%"></em></div><small>'+(d===today?'今日':md(d))+'</small></button>').join('')+'</div>'+
@@ -724,7 +759,7 @@ function shiftDays(by){
 }
 function stairFacts(g,p){
  const i=dayNo(g,today),u=E(g.unit),last=i===lengthOf(g);
- const entries=[['開始から',i+'日目'],[p.future?'初日':last?'最終日':'明日の予定',f(planned(g,i+(last||p.future?0:1)))+u],['上限 / 日',g.cap?f(g.cap)+u:'なし']];
+ const entries=[['開始から',i+'日目'],[p.future?'初日':last?'最終日':'明日の予定',f(stairForecast(g,add(g.start,i-1+(last||p.future?0:1))))+u],['上限 / 日',g.cap?f(g.cap)+u:'なし']];
  return '<div class="facts">'+entries.map(([a,b])=>'<div><small>'+a+'</small><strong>'+b+'</strong></div>').join('')+'</div>';
 }
 function facts(g,p){
@@ -849,7 +884,7 @@ function record(d,plus){
  const g=current(),p=plan(g),r=g.logs[d]||{v:0,n:''},u=E(g.unit);
  let addMode=plus;const buttons=g.step<100?[g.step,50,100,200]:[100,500,1000];
  if(d===today&&p.need)buttons.push(p.need);
- else if(stairs(g)&&d!==today&&planned(g,dayNo(g,d))>r.v)buttons.push(planned(g,dayNo(g,d))-r.v);
+ else if(stairs(g)&&d!==today&&plan(g,d).target>r.v)buttons.push(plan(g,d).target-r.v);
  openBox(jp(d)+'（'+wd(d)+'）の実績','<form>'+(g.demo?'<p class="help">サンプルへの記録です。自分の記録を始めるには <button type="button" class="accent" data-do="new">目標を追加</button> してください。</p>':'')+'<div class="chips"><button class="btn" id="inc"  type="button">追加する</button><button class="btn" type="button" id="set">合計を編集</button></div><div><label><span id="mode"></span>（'+u+'）'+amountInput('qty','','placeholder="0"')+'</label><p class="help" id="sum" style="margin-top:5px"></p></div><div class="chips">'+[...new Set(buttons)].map(v=>'<button class="btn" type="button" data-q="'+v+'">+'+f(v)+'</button>').join('')+'</div><label>メモ（任意）<textarea id="note" maxlength="500" rows="2" placeholder="今日進めたところなど">'+E(r.n)+'</textarea></label>'+errBox+'<button class="btn primary">保存する</button></form>',()=>{
  if(!$('#qty').value&&(!addMode||!$('#note').value.trim()))throw Error('量を入力してください。実績を消す場合は合計を0にします。');
  const v=amount($('#qty').value||'0',g.step);
@@ -931,7 +966,7 @@ function goalForm(edit){
  $('#first').disabled=$('#inc').disabled=!grow;
  $('#rate').parentElement.hidden=!ordinary;
  $('#kindHelp').hidden=ordinary;
- $('#kindHelp').textContent=grow?(decay?'毎日一定量ずつ減らします。下限に達するとその量を維持します（0なら予定なし）。':'開始日を1日目として、休んだ日も日数に含めます。合計目標は不要です。'):(k==='stairsDown'?'初日ほど多く、期限に向かって少なく配分します。':'日数に応じて後半ほど多く配分します。')+'日別の予定は固定で、未達分は自動で繰り越しません。';
+ $('#kindHelp').textContent=grow?(decay?'毎日一定量ずつ減らします。下限に達するとその量を維持します（0なら予定なし）。':'開始日を1日目として、休んだ日も日数に含めます。合計目標は不要です。'):(k==='stairsDown'?'初日ほど多く、期限に向かって少なく配分します。':'日数に応じて後半ほど多く配分します。')+'未達分は翌日以降に自動配分します。';
  const rnd=$('#rand').checked,rate=+$('#rate').value;
  $('#rateValue').textContent='×'+(rnd?(Math.min(105,rate)/100).toFixed(2)+' 〜 ':'')+(rate/100).toFixed(2);
  $('#rateTitle').textContent=rnd?'日替わり倍率':'前倒し倍率';
@@ -1058,7 +1093,7 @@ function widgetGoal(g){
   percent:p.target?pct(p.logged,p.target):0,
   progress:f(p.done)+(growth?'':' / '+f(g.total))+' '+g.unit,
   span,growth,expired:p.expired,finished:!p.left,
-  next:stairs(g)&&!finished&&!p.future&&today<g.end?'明日の予定 '+f(planned(g,dayNo(g,today)+1))+g.unit:'',
+  next:stairs(g)&&!finished&&!p.future&&today<g.end?'明日の予定 '+f(stairForecast(g,add(today,1)))+g.unit:'',
   deadline:noEnd(g)?'期限なし':g.end.replaceAll('-','/')
  };
 }
@@ -1117,7 +1152,7 @@ function goals(){
  }).join('')+'<button class="btn full primary" style="margin-top:18px" data-do="new">'+I('plus')+'目標を追加</button>');
 }
 function help(){
- if(stairs(current()))return openBox('階段式の計算方法','<div class="stack"><p>「毎日増やす」は初日の量に、開始日からの経過日数 × 増加量を足します。期限なしならそのまま続きます。</p><p>「毎日減らす」は初日の量から経過日数 × 減少量を引き、設定した下限で止めます。下限0なら予定なしになります。</p><p>「合計を配分」は、増加なら後半ほど多く、減少なら前半ほど多く配分します。刻みや上限によって同じ量が続く場合もあります。合計はゴールと一致します。</p><p>いずれも日ごとの予定は固定です。休んだ分は自動で繰り越しません。合計目標がある場合、残りが少なければ今日のノルマを残量までに抑えます。</p><p>日別グラフの数字と破線が予定、色付きの棒が実績です。日付をタップすると詳細を確認できます。</p></div>');
+ if(stairs(current()))return openBox('階段式の計算方法','<div class="stack"><p>「毎日増やす」は初日の量に、開始日からの経過日数 × 増加量を足します。期限なしならそのまま続きます。</p><p>「毎日減らす」は初日の量から経過日数 × 減少量を引き、設定した下限で止めます。下限0なら予定なしになります。</p><p>「合計を配分」は、増加なら後半ほど多く、減少なら前半ほど多く配分します。刻みや上限によって同じ量が続く場合もあります。合計はゴールと一致します。</p><p>未達分は翌日以降に自動配分します。期限なしの場合は7日を目安に分散します。合計目標がある場合、残りが少なければ今日のノルマを残量までに抑えます。</p><p>日別グラフの数字と破線が予定、色付きの棒が実績です。日付をタップすると詳細を確認できます。</p></div>');
 
  openBox('ノルマの計算方法','<div class="stack"><div class="box">今日のノルマ ＝ 朝の残量 ÷ 残り日数 × 前倒し倍率</div><p>開始日と期限の両方を含めます。毎日、端末の現地時間の0時に日付を切り替えます。今日進めた分はノルマの達成率に反映し、過去の記録を修正した場合は基準から計算し直します。</p><p>指定の刻みで切り上げ、残量と1日の上限の小さい方までに抑えます。時間・分・秒は最大24時間分です。上限は目標ごとに適用し、実績は上限を超えても記録できます。</p><p>日替わり倍率は同じ目標・同じ日なら固定です。倍率と等倍の表示は小数第2位までの概算です。</p><p>今日の残量が明日以降の上限の合計を超えると、今日必要な最低量を警告します。時間は1日単位で計算し、現在時刻やほかの目標の作業時間は差し引きません。</p><p>警告はサイトを開いたときと表示中に出ます。サイトを閉じている間の通知はありません。</p><p class="help">グラフの点線は、開始時から期限まで毎日同じ量を進めた場合の残量です。実線が点線より下なら前倒しで進んでいます。グラフをタップすると日ごとの残量を確認できます。</p></div>');
 }
@@ -1164,7 +1199,7 @@ document.addEventListener('click',e=>{
  if(d.hmonth){annual=false;hMonth=d.hmonth;render();window.scrollTo(0,0);return}
  if(d.view){
   const g=current(),day=d.view;
-  openBox(jp(day)+'（'+dayNo(g,day)+'日目）','<div class="stack"><p>予定　'+f(planned(g,dayNo(g,day)))+E(g.unit)+'</p>'+(day<=today?'<p>実績　'+f(g.logs[day]?.v||0)+E(g.unit)+'</p><button class="btn primary" data-day="'+day+'">実績を編集</button>':'')+'</div>');return;
+  openBox(jp(day)+'（'+dayNo(g,day)+'日目）','<div class="stack"><p>予定　'+f(stairForecast(g,day))+E(g.unit)+'</p>'+(day<=today?'<p>実績　'+f(g.logs[day]?.v||0)+E(g.unit)+'</p><button class="btn primary" data-day="'+day+'">実績を編集</button>':'')+'</div>');return;
  }
  if(d.schemeMode){
   state.scheme=d.schemeMode;applyScheme();persist();
