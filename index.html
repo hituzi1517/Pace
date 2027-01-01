@@ -363,7 +363,7 @@ const icon=(action,n,label)=>'<button type="button" class="icon" data-do="'+acti
 const $=s=>document.querySelector(s), E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=n=>n.toLocaleString('ja-JP',{maximumFractionDigits:2}), f=n=>fmt(n/100), pct=(v,t)=>t?Math.min(100,Math.floor(v*100/t)):0;
 const iso=d=>[String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-const now=()=>iso(new Date()), date=d=>new Date(d+'T12:00:00'), add=(d,n)=>{let a=date(d);a.setDate(a.getDate()+n);return iso(a)};
+const now=()=>{const d=new Date();if(d.getHours()<5)d.setDate(d.getDate()-1);return iso(d)}, date=d=>new Date(d+'T12:00:00'), add=(d,n)=>{let a=date(d);a.setDate(a.getDate()+n);return iso(a)};
 const diff=(a,b)=>Math.round((date(b)-date(a))/86400000), md=d=>+d.slice(5,7)+'/'+ +d.slice(8), jp=d=>md(d).replace('/','月')+'日', wd=d=>'日月火水木金土'[date(d).getDay()];
 const valid=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&iso(date(d))===d&&d>='1000-01-01'&&d<='9998-12-31';
 const unitCap=u=>({__proto__:null,時間:2400,'時':2400,h:2400,hr:2400,hrs:2400,hour:2400,hours:2400,分:144000,min:144000,minutes:144000,minute:144000,秒:8640000,s:8640000,sec:8640000,seconds:8640000,second:8640000})[u.normalize('NFKC').toLowerCase()]||0;
@@ -391,17 +391,26 @@ function sample(){
 
 const decreasing=g=>g.kind==='decay';
 const growing=g=>g.kind==='grow'||decreasing(g);
-const allocated=g=>g.kind==='stairs'||g.kind==='stairsDown';
+const endpoints=g=>g.kind==='endpoints';
+const allocated=g=>g.kind==='stairs'||g.kind==='stairsDown'||endpoints(g);
+const descending=g=>g.kind==='stairsDown'||(endpoints(g)&&g.first>g.last);
 const stairs=g=>growing(g)||allocated(g);
 const noEnd=g=>growing(g)&&g.open;
 const lengthOf=g=>diff(g.start,g.end)+1;
 const dayNo=(g,d)=>Math.max(1,Math.min(lengthOf(g),diff(g.start,d)+1));
 const endLabel=g=>noEnd(g)?'期限なし':g.end;
 let cached={};
+function endpointSchedule(first,last,n,step){
+ if(n===1)return new Float64Array([first]);
+ const out=new Float64Array(n);
+ for(let i=0;i<n;i++)out[i]=Math.round((first+(last-first)*(i/(n-1)))/step)*step;
+ return out;
+}
 // 1,2,…,N の比で配分。上限・最小刻みを守り、丸めの差は順序が崩れない端から調整する。
 function schedule(g){
- const n=lengthOf(g),key=[n,g.step,g.total,g.cap,g.kind==='stairsDown'].join('/');
+ const n=lengthOf(g),key=[n,g.step,g.total,g.cap,g.kind,g.first,g.last].join('/');
  if(cached.key===key)return cached.list;
+ if(endpoints(g)){const list=endpointSchedule(g.first,g.last,n,g.step);cached={key,list};return list;}
  const total=g.total/g.step,hi=(g.cap||g.total)/g.step,low=total>=n?1:0;
  const list=new Float64Array(n);
  let a=0,b=hi;
@@ -427,7 +436,8 @@ function planned(g,i){
 }
 function previewSteps(g){
  const n=lengthOf(g),xs=Array.from({length:Math.min(n,5)},(_,j)=>f(planned(g,j+1)));
- return '初日から　'+xs.join(' → ')+g.unit+(n>5?' …':'')+(n>5&&!noEnd(g)?'\n最終日　'+f(planned(g,n))+g.unit:'')+(allocated(g)&&Math.min(planned(g,1),planned(g,n))===0?'\n合計が日数より少ないため、0の日があります。':'');
+ const extra=endpoints(g)?'\n1日あたりの平均増減　'+(g.last>g.first?'+':'')+fmt(n===1?0:(g.last-g.first)/100/(n-1))+g.unit+'\n期間中の合計　'+f(g.total)+g.unit:'';
+ return '初日から　'+xs.join(' → ')+g.unit+(n>5?' …':'')+(n>5&&!noEnd(g)?'\n最終日　'+f(planned(g,n))+g.unit:'')+(allocated(g)&&Math.min(planned(g,1),planned(g,n))===0?'\n0の予定日があります。':'')+extra;
 }
 // Reallocate remaining work using the original staircase and a uniform offset.
 function redistributed(g,d,opening){
@@ -441,7 +451,7 @@ function redistributed(g,d,opening){
  }
  const out=Array.from(base,q=>Math.max(0,Math.min(cap,Math.floor(q/g.step+hi+1e-7))));
  let rest=total-out.reduce((a,b)=>a+b,0);
- const order=g.kind==='stairsDown'?out.map((_,j)=>j):out.map((_,j)=>j).reverse();
+ const order=descending(g)?out.map((_,j)=>j):out.map((_,j)=>j).reverse();
  for(const j of order)if(rest>0&&out[j]<cap){out[j]++;rest--}
  for(const j of order.slice().reverse())if(rest<0&&out[j]>0){out[j]--;rest++}
  return out.map(q=>q*g.step);
@@ -455,8 +465,10 @@ function stairForecast(g,d){
  }
  if(d<=today)return plan(g,d).target;
  if(d>g.end)return 0;
- const p=plan(g),start=today<g.start?g.start:today;
- const opening=Math.max(0,p.opening-Math.max(0,p.logged-p.target));
+ const p=plan(g);
+ if(d<g.start)return 0;
+ const start=today<g.start?g.start:add(today,1);
+ const opening=Math.max(0,today<g.start?p.opening:p.opening-Math.max(p.logged,p.target));
  return redistributed(g,start,opening)[diff(start,d)]||0;
 }
 function plan(g,d=today){
@@ -467,8 +479,9 @@ function plan(g,d=today){
   const index=dayNo(g,d),base=planned(g,index);
   let expected=0;for(let j=1;j<index;j++)expected+=planned(g,j);
   const actual=rows.filter(([k])=>k>=g.start&&k<d).reduce((a,[,r])=>a+r.v,0);
-  const debt=Math.max(0,expected-actual),span=g.open?7:Math.max(1,days);
-  const target=Math.min(g.cap||Infinity,base+Math.ceil(debt/span/g.step)*g.step);
+  const balance=expected-actual,span=g.open?7:Math.max(1,days);
+  const adjustment=Math.sign(balance)*Math.ceil(Math.abs(balance)/span/g.step)*g.step;
+  const target=Math.max(0,Math.min(g.cap||Infinity,base+adjustment));
   return {days,rows,done,left:Infinity,logged,future,expired,target,need:Math.max(0,target-logged),index};
  }
  const opening=Math.max(0,g.total-done+logged), cap=g.cap||Infinity;
@@ -649,6 +662,10 @@ function validate(s){
  if(![g.title,g.unit].every(x=>typeof x==='string'&&x.trim()&&x.length<=80)||![1,10,100].includes(g.step)||!Number.isInteger(g.rate)||g.rate<100||g.rate>200||typeof g.random!=='boolean')throw Error();
  if(![g.total,g.cap].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=limit&&x%g.step===0)||(!g.total&&!growing(g))||(unitCap(g.unit)&&(!g.cap||g.cap>unitCap(g.unit))))throw Error();
  if(allocated(g)&&g.cap&&g.total>lengthOf(g)*g.cap)throw Error();
+ if(endpoints(g)){
+  if(g.open||![g.first,g.last].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=limit&&v%g.step===0)||(!g.first&&!g.last)||(lengthOf(g)===1&&g.first!==g.last)||(g.cap&&Math.max(g.first,g.last)>g.cap))throw Error();
+  if(schedule(g).reduce((a,b)=>a+b,0)!==g.total)throw Error();
+ }
  if(growing(g)&&(![g.first,g.inc].every(v=>Number.isSafeInteger(v)&&v>0&&v<=limit&&v%g.step===0)||g.open&&g.end!=='9998-12-31'))throw Error();
  if(decreasing(g)&&(!Number.isSafeInteger(g.floor)||g.floor<0||g.floor>g.first||g.floor%g.step||(g.cap&&g.first>g.cap)))throw Error();
  if(!g.logs||typeof g.logs!=='object'||Array.isArray(g.logs))throw Error();
@@ -902,9 +919,9 @@ function goalForm(edit){
  openBox(edit?'目標を編集':'目標を追加','<form>'+
  (g.demo?'<label class="row box"><input type="checkbox" id="keepDemo">サンプルの実績も引き継ぐ</label>':(!edit&&current().demo?'<p class="help">作成するとサンプルは消え、記録はゼロから始まります。</p>':''))+
  '<label>タイトル<input required id="name" maxlength="60" value="'+E(g.title)+'" placeholder="例：問題集を1周する"></label>'+
- '<label>ノルマの決め方<select id="kind"><option value="normal">前倒し（従来）</option><option value="grow">階段式・毎日増やす</option><option value="stairs">階段式・合計を配分（増加）</option><option value="decay">階段式・毎日減らす</option><option value="stairsDown">階段式・合計を配分（減少）</option></select></label><p id="kindHelp" class="help" hidden></p>'+
+ '<label>ノルマの決め方<select id="kind"><option value="normal">前倒し（従来）</option><option value="grow">階段式・毎日増やす</option><option value="stairs">階段式・合計を配分（増加）</option><option value="decay">階段式・毎日減らす</option><option value="stairsDown">階段式・合計を配分（減少）</option><option value="endpoints">階段式・初日と最終日を指定</option></select></label><p id="kindHelp" class="help" hidden></p>'+
  '<label class="row" id="openRow" hidden><input type="checkbox" id="openEnd">期限なしで続ける</label>'+
- '<div class="two" id="growth" hidden><label>初日の量'+amountInput('first',(g.first||100)/100)+'</label><label><span id="incLabel">毎日増やす量</span>'+amountInput('inc',(g.inc||100)/100)+'</label></div>'+
+ '<div class="two" id="growth" hidden><label>初日の量'+amountInput('first',(g.first??100)/100)+'</label><label id="incRow"><span id="incLabel">毎日増やす量</span>'+amountInput('inc',(g.inc||100)/100)+'</label><label id="lastRow" hidden>最終日の量'+amountInput('last',(g.last??1000)/100)+'</label></div>'+
  '<label id="floorRow" hidden>1日の下限'+amountInput('floor',(g.floor??0)/100)+'</label>'+
  '<div class="two"><label>開始日'+dateInput('start',g.start)+'</label><label>期限（当日を含む）'+dateInput('end',noEnd(g)?add(g.start,29):g.end)+'</label></div>'+
  '<div class="two"><label><span id="goalLabel">ゴール</span>'+amountInput('total',g.total?g.total/100:'','required placeholder="例：100"')+'</label><label>単位（自由入力）<input id="unit" required value="'+E(g.unit)+'" maxlength="16"></label></div>'+
@@ -943,30 +960,43 @@ function goalForm(edit){
  if(cap&&first>cap)throw Error('初日の量が上限を超えています。');
  return {...g,logs,demo:false,title:$('#name').value.trim(),start,end,kind,open,first,inc,floor,unit,cap,step,total:0};
  }
+ if(kind==='endpoints'){
+ if($('#first').value===''||$('#last').value==='')throw Error('初日と最終日の量を入力してください。');
+ const first=amount($('#first').value,step),last=amount($('#last').value,step),n=diff(start,end)+1;
+ if(!first&&!last)throw Error('初日と最終日の少なくとも一方は0より大きくしてください。');
+ if(n===1&&first!==last)throw Error('1日だけの場合は初日と最終日を同じ量にしてください。');
+ if(cap&&Math.max(first,last)>cap)throw Error('初日・最終日の量は1日の上限以下にしてください。');
+ if((first+last)*n/2>limit+n*step/2)throw Error('期間中の合計が大きすぎます。');
+ const total=endpointSchedule(first,last,n,step).reduce((a,b)=>a+b,0);
+ if(total>limit)throw Error('期間中の合計が大きすぎます。');
+ return {...g,logs,demo:false,kind,open:false,title:$('#name').value.trim(),start,end,first,last,total,unit,cap,step,rate:+$('#rate').value,random:false};
+ }
  if(!$('#total').value)throw Error('ゴールを入力すると、ここにノルマの目安が出ます。');
  const total=amount($('#total').value,step);if(!total)throw Error('ゴールは0より大きい数にしてください。');
  if((kind==='stairs'||kind==='stairsDown')&&cap&&total>cap*(diff(start,end)+1))throw Error('上限まで毎日進めても合計に届きません。期限や上限を見直してください。');
  return {...g,logs,demo:false,kind,open:false,title:$('#name').value.trim(),start,end,total,unit,cap,step,rate:+$('#rate').value,random:$('#rand').checked};
  }
  function update(){
- const k=$('#kind').value,decay=k==='decay',grow=k==='grow'||decay,ordinary=k==='normal';
+ const k=$('#kind').value,decay=k==='decay',grow=k==='grow'||decay,ends=k==='endpoints',ordinary=k==='normal';
  if(k!==prevKind&&!edit&&prevKind==='normal'&&!$('#total').value){
  if($('#unit').value==='ページ'&&!$('#unit').dataset.chosen)$('#unit').value='回';
  if(grow)$('#openEnd').checked=true;
  if(decay&&Number($('#first').value)<=Number($('#inc').value))$('#first').value=10;
  }
  prevKind=k;
- $('#openRow').hidden=$('#growth').hidden=!grow;
+ $('#openRow').hidden=!grow;
+ $('#growth').hidden=!(grow||ends);
+ $('#incRow').hidden=!grow;$('#lastRow').hidden=$('#last').disabled=!ends;
  $('#incLabel').textContent=decay?'毎日減らす量':'毎日増やす量';
  $('#floorRow').hidden=$('#floor').disabled=!decay;
  $('#end').disabled=grow&&$('#openEnd').checked;
  $('#end').parentElement.hidden=$('#end').disabled;
- $('#total').disabled=$('#total').parentElement.hidden=grow;
+ $('#total').disabled=$('#total').parentElement.hidden=grow||ends;
  $('#goalLabel').textContent=ordinary?'ゴール':'期間中の合計';
- $('#first').disabled=$('#inc').disabled=!grow;
+ $('#first').disabled=!(grow||ends);$('#inc').disabled=!grow;
  $('#rate').parentElement.hidden=!ordinary;
  $('#kindHelp').hidden=ordinary;
- $('#kindHelp').textContent=grow?(decay?'毎日一定量ずつ減らします。下限に達するとその量を維持します（0なら予定なし）。':'開始日を1日目として、休んだ日も日数に含めます。合計目標は不要です。'):(k==='stairsDown'?'初日ほど多く、期限に向かって少なく配分します。':'日数に応じて後半ほど多く配分します。')+'未達分は翌日以降に自動配分します。';
+ $('#kindHelp').textContent=ends?'初日と最終日の量を指定すると、日数から増減幅と合計を自動計算します。端数は記録の刻みに丸めます。前倒し・未達分は翌日以降に調整します。':grow?(decay?'毎日一定量ずつ減らします。下限に達するとその量を維持します（0なら予定なし）。':'開始日を1日目として、休んだ日も日数に含めます。合計目標は不要です。'):(k==='stairsDown'?'初日ほど多く、期限に向かって少なく配分します。':'日数に応じて後半ほど多く配分します。')+'前倒し・未達分は翌日以降に自動配分します。';
  const rnd=$('#rand').checked,rate=+$('#rate').value;
  $('#rateValue').textContent='×'+(rnd?(Math.min(105,rate)/100).toFixed(2)+' 〜 ':'')+(rate/100).toFixed(2);
  $('#rateTitle').textContent=rnd?'日替わり倍率':'前倒し倍率';
@@ -996,7 +1026,7 @@ function goalForm(edit){
  modal.querySelector('form').oninput=update;update();
 }
 
-const widgetSource="// Scriptable での名前は Pace\n// icon-color: teal; icon-glyph: chart-line;\nconst fm=FileManager.local()\nconst file=fm.joinPath(fm.documentsDirectory(),\"Pace-widget-v1.json\")\nconst widget=new ListWidget()\nconst family=config.widgetFamily||'medium'\nconst small=family==='small', large=['large','extraLarge'].includes(family)\nconst parameter=String(args.widgetParameter||'').trim()\nconst only=parameter==='日課'\nconst pin=parameter.match(/^ノルマ[:：](.+)$/)\nconst quotaOnly=parameter==='ノルマ'||!!pin\nconst dim=new Color('#A9B6C8'),white=new Color('#F6F9FF')\nlet data=null,updated=false\nfunction parse(s){\n const p=JSON.parse(s)\n if(p.version!=='pace1'||!Array.isArray(p.names)||!/^#[a-f0-9]{6}$/i.test(p.color)||!/^\\d{4}-\\d\\d-\\d\\d$/.test(p.date)||!/^\\d\\d:\\d\\d$/.test(p.time)||![p.count,p.checked].every(Number.isInteger)||p.checked<0||p.checked>p.count)throw Error('データ形式が違います')\n if(p.url&&!/^https:\\/\\/[a-z0-9-]+\\.github\\.io\\//i.test(p.url))p.url=''\n if(!Array.isArray(p.pins))p.pins=[]\n for(const g of [p.goal,...p.pins])if(g&&(![g.ratio,g.all].every(Number.isFinite)||!['title','amount','note','total'].every(k=>typeof g[k]==='string')))throw Error('目標データを確認してください')\n return p\n}\ntry{if(fm.fileExists(file))data=parse(fm.readString(file))}catch(e){}\nconst cloud=null\nlet offline=false\nif(cloud){\n try{\n  const request=new Request(cloud.url)\n  request.method='POST'\n  request.headers={'Content-Type':'text/plain;charset=UTF-8'}\n  request.body=JSON.stringify({secret:cloud.token,action:'read'})\n  request.timeoutInterval=9\n  const rawCloud=await request.loadString()\n  if(rawCloud.trim()==='{}'){\n   if(fm.fileExists(file))fm.remove(file)\n   data=null\n  }else{\n   const latest=parse(rawCloud)\n   if(!data||!data.stamp||latest.stamp>=data.stamp){\n    fm.writeString(file,rawCloud)\n    data=latest\n   }\n  }\n }catch(e){offline=true}\n}\nif(!config.runsInWidget&&!cloud){\n let raw=(args.queryParameters||{}).pace\n if(!raw){\n  const a=new Alert()\n  a.title='Pace'\n  a.message='Paceのメニューから進捗を送信できます。'\n  a.addAction('コピーした進捗を読み込む')\n  a.addAction('プレビュー')\n  a.addCancelAction('閉じる')\n  const i=await a.presentAlert()\n  if(i===0)raw=Pasteboard.pasteString()||' '\n }\n if(raw){\n  try{\n   const next=parse(raw)\n   fm.writeString(file,JSON.stringify(next))\n   data=next;updated=true\n  }catch(e){\n   const a=new Alert();a.title='読み込めませんでした';a.message='Paceで「進捗データをコピー」を押して再実行してください。';a.addAction('OK');await a.presentAlert()\n  }\n }\n}\nwidget.backgroundColor=new Color('#151C29')\nwidget.setPadding(13,14,13,14)\nfunction label(box,str,size,color=white,bold=false){\n const t=box.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size)\n t.textColor=color;t.lineLimit=1;t.minimumScaleFactor=0.66\n}\nfunction bar(box,r){\n const track=box.addStack();track.size=new Size(small?116:large?273:126,6)\n track.backgroundColor=new Color('#374354');track.cornerRadius=3\n if(r>0){const fill=track.addStack();fill.size=new Size(Math.max(5,track.size.width*Math.min(1,r)),6);fill.cornerRadius=3;fill.backgroundColor=accent;fill.addSpacer()}\n track.addSpacer()\n}\nconst accent=new Color(data?data.color:'#B5ED86')\nconst pad=n=>String(n).padStart(2,'0'),now=new Date()\nconst day=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())\nfunction quotaView(g){\n const stale=data.date!==day\n const full=large?273:small?116:130\n const title=g.title\n const value=g.expired?g.progress:(g.daily||g.amount)\n const pct=g.expired?g.all:(g.percent==null?Math.floor(g.ratio*100):g.percent)\n const enabled=!(g.growth&&g.expired)\n const word=g.expired?'最終記録':stale?'記録日のノルマ':'今日のノルマ'\n widget.addSpacer()\n label(widget,title,large?20:15,white,true)\n widget.addSpacer(large?15:5)\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function part(){\n  const b=body.addStack();b.layoutVertically();b.size=new Size(full,0);return b\n }\n const b=part()\n if(!small)label(b,word+(enabled?'  '+pct+'%':''),12,dim,true)\n b.addSpacer(3)\n label(b,value,large?29:19,accent,true)\n b.addSpacer(6)\n if(enabled)bar(b,pct/100)\n b.addSpacer(5)\n label(b,(small&&enabled?pct+'%  ':'')+g.note,12,white,true)\n if(!small){\n  body.addSpacer(large?19:16)\n  const other=part()\n  label(other,g.growth?'これまでの累計':'全体の進捗  '+g.all+'%',12,dim,true)\n  other.addSpacer(4)\n  label(other,g.progress||g.total,large?23:16,white,true)\n  other.addSpacer(6)\n  if(!g.growth)bar(other,g.all/100)\n  other.addSpacer(5)\n  label(other,g.span||'',12,dim)\n  if(large&&g.deadline){\n   other.addSpacer(10)\n   label(other,g.deadline==='期限なし'?g.deadline:'期限  '+g.deadline,12,dim)\n   if(g.next&&!stale){other.addSpacer(6);label(other,g.next,13,accent,true)}\n  }\n }\n widget.addSpacer()\n if(stale)label(widget,'過去の記録・Paceで更新',10,dim)\n else if(small)label(widget,g.total,10,dim)\n}\nconst head=widget.addStack()\nlabel(head,quotaOnly&&!small?'Pace  /  ノルマ':'Pace',15,accent,true);head.addSpacer()\nif(data)label(head,offline?'未接続 '+data.date.slice(5):data.date===day?data.time+' 同期':data.date.slice(5).replace('-','/')+' 時点',10,dim)\nif(!data){\n widget.addSpacer();label(widget,'未連携',18,white,true);widget.addSpacer(6)\n label(widget,'Paceのメニューから',12,dim);label(widget,'同期設定を確認してください',12,dim)\n}else{\n if(data.url)widget.url=data.url\n if(quotaOnly){\n  const g=pin?[data.goal,...data.pins].find(x=>x&&x.id===pin[1].trim()):data.goal\n  if(g)quotaView(g)\n  else{\n   widget.addSpacer()\n   label(widget,'ノルマ未連携',16,white,true)\n   widget.addSpacer(6)\n   label(widget,pin?'固定する目標を確認':'Paceで目標を選択',12,dim)\n   label(widget,'設定を保存・同期',12,accent)\n   widget.addSpacer()\n  }\n }else{\n const g=only?null:data.goal\n const habits=only||!g||(!small&&data.count>0)\n widget.addSpacer()\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function section(){\n  const b=body.addStack();b.layoutVertically();if(!large)b.size=new Size(small?120:130,0);return b\n }\n if(g){\n  const b=section()\n  label(b,g.title,14,white,true);b.addSpacer(4)\n  label(b,g.amount,20,accent,true);b.addSpacer(5);bar(b,g.ratio);b.addSpacer(5)\n  label(b,g.note,12,white)\n  if(large){b.addSpacer(6);label(b,g.total,12,dim)}\n }\n if(habits){\n  if(g)body.addSpacer(large?17:13)\n  const b=section()\n  label(b,'日課チェック',14,white,true);b.addSpacer(4)\n  label(b,data.checked+' / '+data.count+' 件',20,accent,true);b.addSpacer(5)\n  bar(b,data.count?data.checked/data.count:0);b.addSpacer(5)\n  label(b,!data.count?'日課なし':data.checked===data.count?'すべて記録済み':'未記録 '+(data.count-data.checked)+' 件',12,white)\n  const max=large?(g?3:8):(!small&&!g?4:0)\n  if(max&&data.names.length){\n   if(!large)body.addSpacer(12)\n   const list=large?b:section()\n   for(const name of data.names.slice(0,max)){list.addSpacer(4);label(list,name,12,dim)}\n  }\n }\n widget.addSpacer()\n label(widget,data.date!==day?'過去の記録・Paceを開いて更新':g&&!large?g.total:'送信時点の記録',10,dim)\n }\n}\nwidget.refreshAfterDate=new Date(Date.now()+15*60000)\nScript.setWidget(widget)\nif(!config.runsInWidget){\n if(updated&&(args.queryParameters||{}).quiet==='1'){}\n else if(updated){const a=new Alert();a.title='Pace に保存しました';a.message=data.date+' '+data.time+' の進捗を受信しました。';a.addAction('OK');a.addAction('表示を確認');if(await a.presentAlert()===1)await widget.presentMedium()}\n else await widget.presentMedium()\n}\nScript.complete()\n";
+const widgetSource="// Scriptable での名前は Pace\n// icon-color: teal; icon-glyph: chart-line;\nconst fm=FileManager.local()\nconst file=fm.joinPath(fm.documentsDirectory(),\"Pace-widget-v1.json\")\nconst widget=new ListWidget()\nconst family=config.widgetFamily||'medium'\nconst small=family==='small', large=['large','extraLarge'].includes(family)\nconst parameter=String(args.widgetParameter||'').trim()\nconst only=parameter==='日課'\nconst pin=parameter.match(/^ノルマ[:：](.+)$/)\nconst quotaOnly=parameter==='ノルマ'||!!pin\nconst dim=new Color('#A9B6C8'),white=new Color('#F6F9FF')\nlet data=null,updated=false\nfunction parse(s){\n const p=JSON.parse(s)\n if(p.version!=='pace1'||!Array.isArray(p.names)||!/^#[a-f0-9]{6}$/i.test(p.color)||!/^\\d{4}-\\d\\d-\\d\\d$/.test(p.date)||!/^\\d\\d:\\d\\d$/.test(p.time)||![p.count,p.checked].every(Number.isInteger)||p.checked<0||p.checked>p.count)throw Error('データ形式が違います')\n if(p.url&&!/^https:\\/\\/[a-z0-9-]+\\.github\\.io\\//i.test(p.url))p.url=''\n if(!Array.isArray(p.pins))p.pins=[]\n for(const g of [p.goal,...p.pins])if(g&&(![g.ratio,g.all].every(Number.isFinite)||!['title','amount','note','total'].every(k=>typeof g[k]==='string')))throw Error('目標データを確認してください')\n return p\n}\ntry{if(fm.fileExists(file))data=parse(fm.readString(file))}catch(e){}\nconst cloud=null\nlet offline=false\nif(cloud){\n try{\n  const request=new Request(cloud.url)\n  request.method='POST'\n  request.headers={'Content-Type':'text/plain;charset=UTF-8'}\n  request.body=JSON.stringify({secret:cloud.token,action:'read'})\n  request.timeoutInterval=9\n  const rawCloud=await request.loadString()\n  if(rawCloud.trim()==='{}'){\n   if(fm.fileExists(file))fm.remove(file)\n   data=null\n  }else{\n   const latest=parse(rawCloud)\n   if(!data||!data.stamp||latest.stamp>=data.stamp){\n    fm.writeString(file,rawCloud)\n    data=latest\n   }\n  }\n }catch(e){offline=true}\n}\nif(!config.runsInWidget&&!cloud){\n let raw=(args.queryParameters||{}).pace\n if(!raw){\n  const a=new Alert()\n  a.title='Pace'\n  a.message='Paceのメニューから進捗を送信できます。'\n  a.addAction('コピーした進捗を読み込む')\n  a.addAction('プレビュー')\n  a.addCancelAction('閉じる')\n  const i=await a.presentAlert()\n  if(i===0)raw=Pasteboard.pasteString()||' '\n }\n if(raw){\n  try{\n   const next=parse(raw)\n   fm.writeString(file,JSON.stringify(next))\n   data=next;updated=true\n  }catch(e){\n   const a=new Alert();a.title='読み込めませんでした';a.message='Paceで「進捗データをコピー」を押して再実行してください。';a.addAction('OK');await a.presentAlert()\n  }\n }\n}\nwidget.backgroundColor=new Color('#151C29')\nwidget.setPadding(13,14,13,14)\nfunction label(box,str,size,color=white,bold=false){\n const t=box.addText(String(str));t.font=bold?Font.boldSystemFont(size):Font.systemFont(size)\n t.textColor=color;t.lineLimit=1;t.minimumScaleFactor=0.66\n}\nfunction bar(box,r){\n const track=box.addStack();track.size=new Size(small?116:large?273:126,6)\n track.backgroundColor=new Color('#374354');track.cornerRadius=3\n if(r>0){const fill=track.addStack();fill.size=new Size(Math.max(5,track.size.width*Math.min(1,r)),6);fill.cornerRadius=3;fill.backgroundColor=accent;fill.addSpacer()}\n track.addSpacer()\n}\nconst accent=new Color(data?data.color:'#B5ED86')\nconst pad=n=>String(n).padStart(2,'0'),now=new Date()\nif(now.getHours()<5)now.setDate(now.getDate()-1)\nconst day=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())\nfunction quotaView(g){\n const stale=data.date!==day\n const full=large?273:small?116:130\n const title=g.title\n const value=g.expired?g.progress:(g.daily||g.amount)\n const pct=g.expired?g.all:(g.percent==null?Math.floor(g.ratio*100):g.percent)\n const enabled=!(g.growth&&g.expired)\n const word=g.expired?'最終記録':stale?'記録日のノルマ':'今日のノルマ'\n widget.addSpacer()\n label(widget,title,large?20:15,white,true)\n widget.addSpacer(large?15:5)\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function part(){\n  const b=body.addStack();b.layoutVertically();b.size=new Size(full,0);return b\n }\n const b=part()\n if(!small)label(b,word+(enabled?'  '+pct+'%':''),12,dim,true)\n b.addSpacer(3)\n label(b,value,large?29:19,accent,true)\n b.addSpacer(6)\n if(enabled)bar(b,pct/100)\n b.addSpacer(5)\n label(b,(small&&enabled?pct+'%  ':'')+g.note,12,white,true)\n if(!small){\n  body.addSpacer(large?19:16)\n  const other=part()\n  label(other,g.growth?'これまでの累計':'全体の進捗  '+g.all+'%',12,dim,true)\n  other.addSpacer(4)\n  label(other,g.progress||g.total,large?23:16,white,true)\n  other.addSpacer(6)\n  if(!g.growth)bar(other,g.all/100)\n  other.addSpacer(5)\n  label(other,g.span||'',12,dim)\n  if(large&&g.deadline){\n   other.addSpacer(10)\n   label(other,g.deadline==='期限なし'?g.deadline:'期限  '+g.deadline,12,dim)\n   if(g.next&&!stale){other.addSpacer(6);label(other,g.next,13,accent,true)}\n  }\n }\n widget.addSpacer()\n if(stale)label(widget,'過去の記録・Paceで更新',10,dim)\n else if(small)label(widget,g.total,10,dim)\n}\nconst head=widget.addStack()\nlabel(head,quotaOnly&&!small?'Pace  /  ノルマ':'Pace',15,accent,true);head.addSpacer()\nif(data)label(head,offline?'未接続 '+data.date.slice(5):data.date===day?data.time+' 同期':data.date.slice(5).replace('-','/')+' 時点',10,dim)\nif(!data){\n widget.addSpacer();label(widget,'未連携',18,white,true);widget.addSpacer(6)\n label(widget,'Paceのメニューから',12,dim);label(widget,'同期設定を確認してください',12,dim)\n}else{\n if(data.url)widget.url=data.url\n if(quotaOnly){\n  const g=pin?[data.goal,...data.pins].find(x=>x&&x.id===pin[1].trim()):data.goal\n  if(g)quotaView(g)\n  else{\n   widget.addSpacer()\n   label(widget,'ノルマ未連携',16,white,true)\n   widget.addSpacer(6)\n   label(widget,pin?'固定する目標を確認':'Paceで目標を選択',12,dim)\n   label(widget,'設定を保存・同期',12,accent)\n   widget.addSpacer()\n  }\n }else{\n const g=only?null:data.goal\n const habits=only||!g||(!small&&data.count>0)\n widget.addSpacer()\n const body=widget.addStack()\n if(large)body.layoutVertically()\n function section(){\n  const b=body.addStack();b.layoutVertically();if(!large)b.size=new Size(small?120:130,0);return b\n }\n if(g){\n  const b=section()\n  label(b,g.title,14,white,true);b.addSpacer(4)\n  label(b,g.amount,20,accent,true);b.addSpacer(5);bar(b,g.ratio);b.addSpacer(5)\n  label(b,g.note,12,white)\n  if(large){b.addSpacer(6);label(b,g.total,12,dim)}\n }\n if(habits){\n  if(g)body.addSpacer(large?17:13)\n  const b=section()\n  label(b,'日課チェック',14,white,true);b.addSpacer(4)\n  label(b,data.checked+' / '+data.count+' 件',20,accent,true);b.addSpacer(5)\n  bar(b,data.count?data.checked/data.count:0);b.addSpacer(5)\n  label(b,!data.count?'日課なし':data.checked===data.count?'すべて記録済み':'未記録 '+(data.count-data.checked)+' 件',12,white)\n  const max=large?(g?3:8):(!small&&!g?4:0)\n  if(max&&data.names.length){\n   if(!large)body.addSpacer(12)\n   const list=large?b:section()\n   for(const name of data.names.slice(0,max)){list.addSpacer(4);label(list,name,12,dim)}\n  }\n }\n widget.addSpacer()\n label(widget,data.date!==day?'過去の記録・Paceを開いて更新':g&&!large?g.total:'送信時点の記録',10,dim)\n }\n}\nwidget.refreshAfterDate=new Date(Date.now()+15*60000)\nScript.setWidget(widget)\nif(!config.runsInWidget){\n if(updated&&(args.queryParameters||{}).quiet==='1'){}\n else if(updated){const a=new Alert();a.title='Pace に保存しました';a.message=data.date+' '+data.time+' の進捗を受信しました。';a.addAction('OK');a.addAction('表示を確認');if(await a.presentAlert()===1)await widget.presentMedium()}\n else await widget.presentMedium()\n}\nScript.complete()\n";
 const relaySource="// Pace 専用。非公開で管理し、GitHubにアップロードしないでください。\nconst SECRET=\"__TOKEN__\";\nfunction doPost(e){\n const out=x=>ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);\n let q;\n try{q=JSON.parse(e.postData.contents)}catch(_){return out({error:'invalid'})}\n if(!q||q.secret!==SECRET)return out({error:'key'});\n const db=PropertiesService.getScriptProperties();\n if(q.action==='read')return ContentService.createTextOutput(db.getProperty('latest')||'{}').setMimeType(ContentService.MimeType.JSON);\n const lock=LockService.getScriptLock();lock.waitLock(5000);\n try{\n  if(q.action==='delete'){db.deleteProperty('latest');return out({ok:true})}\n  if(q.action!=='write'||!q.data||q.data.version!=='pace1'||!Number.isSafeInteger(q.data.stamp))return out({error:'invalid'});\n  const value=JSON.stringify(q.data);\n  if(Utilities.newBlob(value).getBytes().length>8800)return out({error:'size'});\n  const old=JSON.parse(db.getProperty('latest')||'{}');\n  if(old.stamp>q.data.stamp)return out({error:'older'});\n  db.setProperty('latest',value);\n  return out({ok:true});\n }finally{lock.releaseLock()}\n}\n";
 const syncKey=key+':widget-config';
 let sync={mode:'off'},pending=false,lastStamp=0;
@@ -1152,7 +1182,7 @@ function goals(){
  }).join('')+'<button class="btn full primary" style="margin-top:18px" data-do="new">'+I('plus')+'目標を追加</button>');
 }
 function help(){
- if(stairs(current()))return openBox('階段式の計算方法','<div class="stack"><p>「毎日増やす」は初日の量に、開始日からの経過日数 × 増加量を足します。期限なしならそのまま続きます。</p><p>「毎日減らす」は初日の量から経過日数 × 減少量を引き、設定した下限で止めます。下限0なら予定なしになります。</p><p>「合計を配分」は、増加なら後半ほど多く、減少なら前半ほど多く配分します。刻みや上限によって同じ量が続く場合もあります。合計はゴールと一致します。</p><p>未達分は翌日以降に自動配分します。期限なしの場合は7日を目安に分散します。合計目標がある場合、残りが少なければ今日のノルマを残量までに抑えます。</p><p>日別グラフの数字と破線が予定、色付きの棒が実績です。日付をタップすると詳細を確認できます。</p></div>');
+ if(stairs(current()))return openBox('階段式の計算方法','<div class="stack"><p>「毎日増やす」は初日の量に、開始日からの経過日数 × 増加量を足します。期限なしならそのまま続きます。</p><p>「毎日減らす」は初日の量から経過日数 × 減少量を引き、設定した下限で止めます。下限0なら予定なしになります。</p><p>「初日と最終日を指定」は、期間に合わせて増減量と合計を自動計算します。指定値は当初の計画であり、実績に応じて翌日以降の量は変動します。</p><p>「合計を配分」は、増加なら後半ほど多く、減少なら前半ほど多く配分します。刻みや上限によって同じ量が続く場合もあります。合計はゴールと一致します。</p><p>前倒し・未達分は翌日以降に自動配分します。期限なしの場合は7日を目安に分散します。合計目標がある場合、残りが少なければ今日のノルマを残量までに抑えます。</p><p>日別グラフの数字と破線が予定、色付きの棒が実績です。日付をタップすると詳細を確認できます。</p></div>');
 
  openBox('ノルマの計算方法','<div class="stack"><div class="box">今日のノルマ ＝ 朝の残量 ÷ 残り日数 × 前倒し倍率</div><p>開始日と期限の両方を含めます。毎日、端末の現地時間の0時に日付を切り替えます。今日進めた分はノルマの達成率に反映し、過去の記録を修正した場合は基準から計算し直します。</p><p>指定の刻みで切り上げ、残量と1日の上限の小さい方までに抑えます。時間・分・秒は最大24時間分です。上限は目標ごとに適用し、実績は上限を超えても記録できます。</p><p>日替わり倍率は同じ目標・同じ日なら固定です。倍率と等倍の表示は小数第2位までの概算です。</p><p>今日の残量が明日以降の上限の合計を超えると、今日必要な最低量を警告します。時間は1日単位で計算し、現在時刻やほかの目標の作業時間は差し引きません。</p><p>警告はサイトを開いたときと表示中に出ます。サイトを閉じている間の通知はありません。</p><p class="help">グラフの点線は、開始時から期限まで毎日同じ量を進めた場合の残量です。実線が点線より下なら前倒しで進んでいます。グラフをタップすると日ごとの残量を確認できます。</p></div>');
 }
